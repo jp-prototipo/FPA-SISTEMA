@@ -410,5 +410,24 @@
       "camara": 2,
       "senado": 1
     }
+  },
+  "autoridade": {
+    "_explicacao": "Índice de autoridade. anoInicial: desde quando contar autorias e relatorias. diasParada: sem andamento há mais desses dias = parada. pesos: participação de cada dimensão na nota final (somam 1). eleicoes: arquivos públicos de resultado do TSE ({uf} e {cargo} são trocados automaticamente).",
+    "anoInicial": 2019,
+    "diasParada": 180,
+    "pesos": {
+      "avanco": 0.3,
+      "votos": 0.3,
+      "cargos": 0.25,
+      "experiencia": 0.15
+    },
+    "eleicoes": [
+      {
+        "ano": 2022,
+        "url": "https://resultados.tse.jus.br/oficial/ele2022/544/dados-simplificados/{uf}/{uf}-c{cargo}-e000544-r.json",
+        "cargoCamara": "0006",
+        "cargoSenado": "0005"
+      }
+    ]
   }
 }

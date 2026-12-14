@@ -7,6 +7,7 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { analisar, classificarTexto, redesDe, temasDasFalas, nomeBate } from './lib/analise.mjs';
+import { situacao, novoAut, contar, addCargo, anoLegislatura, forcaDeVoto, votosEleicao, finalizar, TIPOS_AUTORIA } from './lib/autoridade.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const OUT = path.join(ROOT, 'public', 'data');
@@ -188,6 +189,59 @@ await pool([...atuais.keys()], 4, async id => {
   const textos = achar(d, o => o.TextoResumo || o.Indexacao).map(o => `${o.TextoResumo || ''} ${o.Indexacao || ''}`);
   extrasDep.set(id, { redes: redesDe(urls), falas: temasDasFalas(cfg, textos) });
 });
+// índice de autoridade: autorias e relatorias com situação, tempo de casa, cargos, lideranças e votos
+const CA = cfg.autoridade || {}, dias = CA.diasParada || 180;
+const AUT = new Map([...atuais.keys()].map(id => [id, novoAut()]));
+const ultimaData = o => Object.entries(o).filter(([k, v]) => /^data/i.test(k) && typeof v === 'string').map(([, v]) => v.slice(0, 10)).sort().pop() || null;
+const textoSit = o => Object.entries(o).filter(([k, v]) => /situa|norma|decis|destino|encerr|tramit|motivo|resultado/i.test(k) && (typeof v === 'string' || typeof v === 'object')).map(([, v]) => typeof v === 'string' ? v : JSON.stringify(v)).join(' ');
+if (!FIXTURES) {
+  await pool([...atuais.keys()], 4, async id => {
+    const A = AUT.get(id);
+    const pr = await get(`/processo?codigoParlamentarAutor=${id}&dataInicioApresentacao=${CA.anoInicial || 2019}-01-01`);
+    for (const x of Array.isArray(pr) ? pr : achar(pr, o => o.identificacao && (o.id || o.idProcesso))) {
+      const sig = String(x.identificacao || x.sigla || '').split(/\s/)[0].toUpperCase(); if (sig && !TIPOS_AUTORIA.includes(sig)) continue;
+      const t = textoSit(x); const sit = /^n/i.test(String(x.tramitando ?? '')) && !/norma|aprovad|sanc|promulg/i.test(t) ? 'arquivada' : situacao(t, ultimaData(x), dias);
+      contar(A, 'prop', sit);
+    }
+    const rl = await get(`/processo/relatoria?codigoParlamentar=${id}&dataInicio=${CA.anoInicial || 2019}-01-01`);
+    for (const x of Array.isArray(rl) ? rl : achar(rl, o => o.idProcesso || o.codigoMateria)) {
+      const t = textoSit(x), fim = x.dataDestituicao || x.dataFim || null;
+      const sit = /aprovad|deliberad|parecer (favoravel|aprovado)|relatorio aprovado/i.test(norm(t)) ? 'aprovada' : fim ? 'arquivada' : situacao(t, x.dataDesignacao || ultimaData(x), dias);
+      contar(A, 'rel', sit);
+    }
+    const md = await get(`/senador/${id}/mandatos.json`);
+    const legs = achar(md, o => o.NumeroLegislatura).map(o => Number(o.NumeroLegislatura)).filter(Boolean);
+    if (legs.length) { A.legislaturaInicial = Math.min(...legs); A.anosCasa = Math.max(0, anoAtual - anoLegislatura(A.legislaturaInicial)); }
+    const cg = await get(`/senador/${id}/cargos.json`);
+    for (const x of achar(cg, o => o.DescricaoCargo)) addCargo(A, { titulo: x.DescricaoCargo, orgao: x.IdentificacaoComissao?.NomeComissao || '', sigla: x.IdentificacaoComissao?.SiglaComissao, inicio: x.DataInicio, fim: x.DataFim });
+  });
+  for (const casa of ['SF', 'CN']) {
+    const ld = await get(`/composicao/lideranca?casa=${casa}`);
+    for (const x of achar(ld, o => o.codigoParlamentar || o.CodigoParlamentar)) {
+      const A = AUT.get(Number(x.codigoParlamentar || x.CodigoParlamentar)); if (!A) continue;
+      const tit = x.descricaoTipoLideranca || x.siglaTipoLideranca || x.DescricaoTipoLideranca || 'Líder';
+      addCargo(A, { titulo: /lider/i.test(norm(tit)) ? tit : `Líder ${tit}`, orgao: x.descricaoTipoUnidadeLideranca || x.nomeBloco || x.siglaPartido || x.unidadeLideranca?.nome || 'Liderança', inicio: x.dataDesignacao || x.dataInicio, fim: x.dataFim || null });
+    }
+  }
+  const mesa = await get('/composicao/mesaSF.json');
+  for (const x of achar(mesa, o => o.CodigoParlamentar && (o.DescricaoCargo || o.Cargo))) { const A = AUT.get(Number(x.CodigoParlamentar)); if (A) addCargo(A, { titulo: x.DescricaoCargo || x.Cargo, orgao: 'Mesa do Senado', sigla: 'MESA' }); }
+  const eleicao = await votosEleicao({ eleicoes: CA.eleicoes, cargo: 'cargoSenado', atuais, log });
+  for (const [id, e] of eleicao) AUT.get(id).eleicao = e;
+} else {
+  let sd = 11; const r = () => (sd = (sd * 16807) % 2147483647) / 2147483647;
+  for (const A of AUT.values()) {
+    A.propTotal = Math.floor(r() * 60); A.propAprov = Math.floor(A.propTotal * r() * 0.25); A.propParadas = Math.floor((A.propTotal - A.propAprov) * r()); A.propTramitando = A.propTotal - A.propAprov - A.propParadas;
+    A.relTotal = Math.floor(r() * 40); A.relAprov = Math.floor(A.relTotal * r() * 0.6); A.relParadas = Math.floor((A.relTotal - A.relAprov) * r() * 0.6); A.relTramitando = A.relTotal - A.relAprov - A.relParadas;
+    A.legislaturaInicial = 57 - Math.floor(r() * 6); A.anosCasa = anoAtual - anoLegislatura(A.legislaturaInicial);
+    if (r() < 0.6) A.eleicao = { votos: Math.round(500000 + r() * 4e6), pct: Math.round((15 + r() * 30) * 100) / 100, eleito: true, ano: 2022 };
+    if (r() < 0.2) addCargo(A, { titulo: 'Presidente', orgao: 'Comissão de Agricultura e Reforma Agrária', sigla: 'CRA' });
+  }
+}
+for (const [id, cargo] of fpa) if (AUT.has(id) && cargo && !/^membro$/i.test(cargo)) addCargo(AUT.get(id), { titulo: cargo, orgao: 'Frente Parlamentar da Agropecuária', sigla: 'FPA' });
+for (const [id, f] of forcaDeVoto(V, atuais.keys())) Object.assign(AUT.get(id), f);
+for (const [id, A] of AUT) { const e = extrasDep.get(id) || {}; e.aut = finalizar(A); extrasDep.set(id, e); }
+log('autoridade calculada para', AUT.size, 'senadores');
+
 await analisar({
   casa: 'senado', prefixo: 'senado-', V, atuais, fpa, comissoes, cfg, OUT,
   metaExtra: { amostra: !!FIXTURES, legislatura: null, anos, fpa: fpa.size ? { titulo: 'Frente Parlamentar da Agropecuária (senadores)', fonte: fonteFPA, membros: fpa.size } : null },

@@ -256,6 +256,21 @@ dialog.dlg-largo{max-width:640px}
   .heat{display:table}.pnl .scroll:has(.heat){overflow-x:auto}
 }
 
+/* ---------- índice de autoridade ---------- */
+.aut{display:grid;grid-template-columns:200px 1fr;gap:24px;margin-top:14px;align-items:start}
+.aut-nota{display:flex;flex-direction:column;align-items:flex-start;gap:6px;padding:16px;border-radius:14px;background:var(--ground)}
+.aut-n{font-family:var(--display);font-size:64px;font-weight:800;line-height:.9}
+.aut-r{font-size:14px;color:var(--tinta3,#5d6b63)}
+.aut-dims{display:grid;grid-template-columns:1fr 1fr;gap:14px 24px}
+@media (max-width:760px){.aut,.aut-dims{grid-template-columns:1fr}.aut-n{font-size:52px}}
+/* ---------- tramitação ---------- */
+.tram{list-style:none;margin:12px 0 10px;padding:0 0 0 14px;border-left:2px solid var(--line, #d6d9cc)}
+.tram li{position:relative;display:grid;grid-template-columns:150px 1fr;gap:12px;padding:10px 0;border-bottom:1px solid #e6e8dd;font-size:14px}
+.tram li::before{content:"";position:absolute;left:-20px;top:15px;width:10px;height:10px;border-radius:50%;background:var(--mata)}
+.tram li:first-child::before{background:var(--trigo);box-shadow:0 0 0 3px rgba(227,178,60,.3)}
+.tr-d{display:flex;flex-direction:column;gap:4px;align-items:flex-start;font-weight:600;font-size:13px}
+.tr-sit{display:flex;flex-wrap:wrap;gap:8px;align-items:baseline;margin-top:10px;padding:12px;border-radius:10px;background:var(--ground)}
+@media (max-width:760px){.tram li{grid-template-columns:1fr;gap:4px}}
 /* ---------- relatório em PDF (impressão) ---------- */
 #relatorio{display:none}
 @media print{
@@ -263,8 +278,8 @@ dialog.dlg-largo{max-width:640px}
   body.imprimindo>*:not(#relatorio){display:none!important}
   body.imprimindo{background:#fff!important}
   body.imprimindo #relatorio{display:block;color:#13201A;font:10.5pt/1.45 'IBM Plex Sans',system-ui,sans-serif;-webkit-print-color-adjust:exact;print-color-adjust:exact}
-  #relatorio h1{font-family:var(--disp);font-size:22pt;line-height:1.1;margin:2mm 0 0}
-  #relatorio h2{font-family:var(--disp);font-size:13pt;margin:7mm 0 2mm;padding-bottom:1.5mm;border-bottom:1.5pt solid var(--mata)}
+  #relatorio h1{font-family:var(--display);font-size:22pt;line-height:1.1;margin:2mm 0 0}
+  #relatorio h2{font-family:var(--display);font-size:13pt;margin:7mm 0 2mm;padding-bottom:1.5mm;border-bottom:1.5pt solid var(--mata)}
   .rel-cab{display:flex;justify-content:space-between;align-items:flex-end;gap:8mm;padding-bottom:3mm;border-bottom:3pt solid var(--trigo)}
   .rel-marca{font-weight:600;color:var(--mata)}
   .rel-data{font-size:9pt;color:#555;white-space:nowrap}
@@ -272,7 +287,7 @@ dialog.dlg-largo{max-width:640px}
   .rel-meta,.rel-cen,.rel-nota{font-size:9pt;color:#4a5550}
   .rel-num{display:flex;gap:4mm;margin:3mm 0}
   .rel-num>div{flex:1;border:1pt solid #d6d9cc;border-radius:3mm;padding:3mm}
-  .rel-num b{display:block;font-family:var(--disp);font-size:20pt;line-height:1}
+  .rel-num b{display:block;font-family:var(--display);font-size:20pt;line-height:1}
   .rel-num span{font-size:8.5pt;color:#4a5550}
   .rel-hemi svg{max-height:70mm;width:100%}
   #relatorio .legend{font-size:9pt}
@@ -285,4 +300,6 @@ dialog.dlg-largo{max-width:640px}
   .rel-v{font-weight:700}.rel-v.s{color:#1E7A46}.rel-v.n{color:#A8323E}
   .rel-fpa{font-size:7.5pt;font-weight:700;color:var(--mata);border:.7pt solid var(--mata);border-radius:2mm;padding:0 1.2mm}
   .rel-quebra{break-before:page}
+  .rel-par{display:flex;align-items:center;gap:2mm}
+  .rel-par .foto{width:9mm!important;height:9mm!important;font-size:7pt!important}
 }

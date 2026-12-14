@@ -1,6 +1,6 @@
 // Posições da FPA gravadas pela equipe (API /api/posicoes no Netlify).
 // Fora do Netlify (teste local), grava no próprio navegador para demonstração.
-const VAZIO = () => ({ props: {}, votacoes: {}, destaques: {}, sessoes: {}, acompanhadas: {}, posts: {}, redes: {}, historico: [] });
+const VAZIO = () => ({ props: {}, votacoes: {}, destaques: {}, sessoes: {}, acompanhadas: {}, posts: {}, redes: {}, metricas: {}, historico: [] });
 const cache = {};
 let modoLocal = false;
 const sess = { get nome() { return localStorage.getItem('radar-nome') || ''; }, get login() { return localStorage.getItem('radar-login') || ''; }, get papel() { return localStorage.getItem('radar-papel') || ''; }, get senha() { return sessionStorage.getItem('radar-senha') || ''; } };
@@ -79,8 +79,9 @@ function aplicar(d, b) {
     else { const id = b.id || Math.random().toString(36).slice(2, 10); const it = { id, texto: b.texto, bancada: b.bancada, pos: b.pos, nota: b.nota || null, autor, em }; const i = l.findIndex(x => x.id === id); if (i >= 0) l[i] = it; else l.push(it); }
   }
   if (b.tipo === 'sessao') { if (b.remover) delete d.sessoes[b.chave]; else d.sessoes[b.chave] = { data: b.data, titulo: b.titulo, itens: b.itens || [], autor, em }; }
-  if (b.tipo === 'acompanhar') { if (b.remover) delete d.acompanhadas[b.chave]; else d.acompanhadas[b.chave] = { rotulo: b.rotulo, ementa: b.ementa, autor, em }; }
+  if (b.tipo === 'acompanhar') { if (b.remover) delete d.acompanhadas[b.chave]; else { const a = d.acompanhadas[b.chave] || {}; d.acompanhadas[b.chave] = { rotulo: b.rotulo || a.rotulo || b.chave, ementa: b.ementa || a.ementa || '', interesse: b.interesse ?? a.interesse ?? '', prioridade: b.prioridade ?? a.prioridade ?? '', nota: b.nota ?? a.nota ?? '', autor, em }; } }
   if (b.tipo === 'post') { d.posts ||= {}; const l = d.posts[b.chave] ||= []; if (b.remover != null) d.posts[b.chave] = l.filter(x => x.id !== b.remover); else for (const x of b.itens || []) l.unshift({ id: Math.random().toString(36).slice(2, 10), ...x, rede: x.rede || 'instagram', autor, em }); }
+  if (b.tipo === 'metrica') { d.metricas ||= {}; const o = { ...(d.metricas[b.chave] || {}) }; if (b.seguidores) o.seguidores = Object.fromEntries(Object.entries(b.seguidores).map(([k, v]) => [k, Math.round(Number(v) || 0)]).filter(([, v]) => v > 0)); if (b.votos !== undefined) { const v = Math.round(Number(b.votos) || 0); if (v > 0) o.votos = v; else delete o.votos; } o.autor = autor; o.em = em; d.metricas[b.chave] = o; }
   if (b.tipo === 'rede') { d.redes ||= {}; d.redes[b.chave] = { ...(d.redes[b.chave] || {}), [b.rede]: b.url }; }
   d.historico = [{ tipo: b.tipo, chave: b.chave, pos: b.pos ?? null, autor, em }, ...(d.historico || [])].slice(0, 300);
 }

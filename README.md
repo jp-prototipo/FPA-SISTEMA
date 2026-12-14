@@ -101,3 +101,11 @@ Na aba **Previsão**, escolha o projeto (ou clique em uma proposição na aba Pr
 ## Senadores da FPA
 
 A lista fica em `config/fpa-senadores.json`. Os nomes são comparados com o nome parlamentar do Senado aceitando pequenas diferenças de grafia. O log do build mostra os nomes que não encontraram senador em exercício.
+
+## Página da proposição e acompanhamento por tema
+
+Clique numa proposição para ver o resumo, a posição da FPA, a tramitação (lida na hora dos dados abertos da Câmara ou do Senado) e as votações nominais. No quadro **Acompanhamento**, a equipe marca um tema de interesse livre, a prioridade e uma observação. A lista de Proposições filtra por tema de interesse.
+
+## Índice de autoridade
+
+Nota de 0 a 100 no perfil de cada parlamentar, em quatro dimensões: avanço de propostas, força de voto e alcance, cargos e liderança, experiência. Fontes: arquivos anuais de proposições e autores e de órgãos da Câmara, serviços de processo, relatoria, mandatos, cargos e lideranças do Senado, e arquivos de resultado do TSE (eleição de 2022). Seguidores são informados pela equipe no próprio perfil. Pesos, data inicial e prazo para considerar uma matéria parada ficam em `config/config.json`, no bloco `autoridade`.

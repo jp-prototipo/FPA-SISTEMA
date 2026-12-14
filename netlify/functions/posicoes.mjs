@@ -5,7 +5,7 @@
 import { getStore } from '@netlify/blobs';
 import { scryptSync, randomBytes, timingSafeEqual } from 'node:crypto';
 
-const vazio = () => ({ props: {}, votacoes: {}, destaques: {}, sessoes: {}, acompanhadas: {}, posts: {}, redes: {}, historico: [] });
+const vazio = () => ({ props: {}, votacoes: {}, destaques: {}, sessoes: {}, acompanhadas: {}, posts: {}, redes: {}, metricas: {}, historico: [] });
 const json = (d, status = 200) => new Response(JSON.stringify(d), { status, headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' } });
 const POS = new Set(['favoravel', 'contraria', 'indiferente', 'S', 'N', null]);
 const limpa = (s, n = 500) => (s == null ? null : String(s).slice(0, n));
@@ -104,7 +104,7 @@ export default async (req) => {
       break;
     case 'acompanhar': // proposição adicionada manualmente à lista
       if (b.remover) delete dados.acompanhadas[chave];
-      else dados.acompanhadas[chave] = { rotulo: limpa(b.rotulo, 60), ementa: limpa(b.ementa, 600), autor, em };
+      else { const ant = dados.acompanhadas[chave] || {}; dados.acompanhadas[chave] = { rotulo: limpa(b.rotulo, 60) || ant.rotulo || chave, ementa: limpa(b.ementa, 600) || ant.ementa || '', interesse: b.interesse !== undefined ? limpa(b.interesse, 80) : ant.interesse || '', prioridade: b.prioridade !== undefined ? limpa(b.prioridade, 10) : ant.prioridade || '', nota: b.nota !== undefined ? limpa(b.nota) : ant.nota || '', autor, em }; }
       break;
     case 'post': { // publicação de rede social registrada para um parlamentar
       const lista = dados.posts[chave] ||= [];
@@ -116,6 +116,13 @@ export default async (req) => {
     case 'rede': // corrige ou adiciona o perfil de rede social
       dados.redes[chave] = { ...(dados.redes[chave] || {}), [limpa(b.rede, 20)]: limpa(b.url, 300) };
       break;
+    case 'metrica': { // seguidores e votos informados pela equipe para o índice de autoridade
+      const m = dados.metricas ||= {}; const o = { ...(m[chave] || {}) };
+      if (b.seguidores && typeof b.seguidores === 'object') o.seguidores = Object.fromEntries(Object.entries(b.seguidores).slice(0, 8).map(([k, v]) => [limpa(k, 20), Math.max(0, Math.min(1e10, Math.round(Number(v) || 0)))]).filter(([, v]) => v > 0));
+      if (b.votos !== undefined) { const v = Math.round(Number(b.votos) || 0); if (v > 0) o.votos = v; else delete o.votos; }
+      o.autor = autor; o.em = em; m[chave] = o;
+      break;
+    }
     default: return json({ erro: 'Tipo inválido' }, 400);
   }
   dados.historico = [{ tipo: b.tipo, chave, pos: b.pos ?? null, autor, em }, ...(dados.historico || [])].slice(0, 300);

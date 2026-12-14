@@ -266,7 +266,7 @@ export async function analisar({ casa, prefixo, V, atuais, fpa, comissoes, cfg, 
       fontes, fontesCat, w: (F.wI.get(id) || F.wP.get(a?.partido) || F.wG).map(r2),
       off: Object.fromEntries(Object.entries(off).filter(([, z]) => Math.abs(z) >= 0.05).map(([c, z]) => [c, r2(z)])),
       autoria: autorias.get(id) || null,
-      redes: extrasDep.get(id)?.redes || null, falas: extrasDep.get(id)?.falas || null
+      redes: extrasDep.get(id)?.redes || null, falas: extrasDep.get(id)?.falas || null, aut: extrasDep.get(id)?.aut || null
     };
   }).sort((a, b) => a.nome.localeCompare(b.nome, 'pt'));
 
@@ -320,7 +320,7 @@ export async function analisar({ casa, prefixo, V, atuais, fpa, comissoes, cfg, 
   await fs.mkdir(OUT, { recursive: true });
   const w = (f, d) => fs.writeFile(path.join(OUT, prefixo + f), JSON.stringify(d));
   await w('meta.json', {
-    casa, geradoEm: new Date().toISOString(), ...metaExtra,
+    casa, geradoEm: new Date().toISOString(), ...metaExtra, autoridade: cfg.autoridade ? { pesos: cfg.autoridade.pesos, diasParada: cfg.autoridade.diasParada, anoInicial: cfg.autoridade.anoInicial } : null,
     nucleo: nucleo.map(x => ({ procurado: x.procurado, nomes: x.nomes, ids: x.ids })),
     totais: { votacoes: V.length, nominais: V.length, agro: agro.length, comPosicao: agro.filter(v => v.pos).length, deputados: atuais.size },
     taxonomia: Object.keys(cfg.taxonomia), categorias: catsRadar.filter(c => c !== 'Todas' && contagemCats[c]), contagemCats,
