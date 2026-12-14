@@ -1,5 +1,5 @@
 import { esc, fmt, pctTxt, dataBR, norm, VOTO_TXT, chipAlinh, corProb, loadAll, api, baixarCSV, phi, FONTES, FONTE_NOME, probVoto, probPartido, foto } from './core.js';
-import { hemiciclo, dispersao, contarPalavras, nuvem } from './charts.js';
+import { hemiciclo, dispersao, dispersaoPartidos, contarPalavras, nuvem } from './charts.js';
 import * as POS from './posicoes.js';
 
 const $view = document.getElementById('view');
@@ -24,8 +24,8 @@ function tabela(el, { colunas, linhas, ordem = null, desc = true, clique = null,
       ls.sort((a, b) => { const x = f(a), y = f(b); if (x == null) return 1; if (y == null) return -1; return (x < y ? -1 : x > y ? 1 : 0) * (dsc ? -1 : 1); });
     }
     const mais = ls.length > limite ? `<div class="empty">Mostrando ${limite} de ${fmt(ls.length)} linhas. Use os filtros ou exporte o CSV.</div>` : '';
-    el.innerHTML = `<div class="scroll"><table class="t"><thead><tr>${colunas.map((c, i) => `<th scope="col" class="${c.v ? 'sortable' : ''} ${c.cls || ''}" data-i="${i}" ${c.w ? `style="width:${c.w}"` : ''}>${esc(c.t)}${col === i ? (dsc ? ' ↓' : ' ↑') : ''}</th>`).join('')}</tr></thead>
-<tbody>${ls.slice(0, limite).map((d, k) => `<tr class="${clique ? 'click' : ''}" data-k="${k}">${colunas.map(c => `<td class="${c.cls || ''}">${c.h(d)}</td>`).join('')}</tr>`).join('') || `<tr><td colspan="${colunas.length}"><div class="empty">${esc(vazio)}</div></td></tr>`}</tbody></table></div>${mais}`;
+    el.innerHTML = `<div class="scroll"><table class="t resp"><thead><tr>${colunas.map((c, i) => `<th scope="col" class="${c.v ? 'sortable' : ''} ${c.cls || ''}" data-i="${i}" ${c.w ? `style="width:${c.w}"` : ''}>${esc(c.t)}${col === i ? (dsc ? ' ↓' : ' ↑') : ''}</th>`).join('')}</tr></thead>
+<tbody>${ls.slice(0, limite).map((d, k) => `<tr class="${clique ? 'click' : ''}" data-k="${k}">${colunas.map(c => `<td class="${c.cls || ''}" data-label="${esc(c.t)}">${c.h(d)}</td>`).join('')}</tr>`).join('') || `<tr><td colspan="${colunas.length}"><div class="empty">${esc(vazio)}</div></td></tr>`}</tbody></table></div>${mais}`;
     el.querySelectorAll('th.sortable').forEach(th => th.onclick = () => { const i = +th.dataset.i; if (col === i) dsc = !dsc; else { col = i; dsc = true; } desenhar(); });
     if (clique) el.querySelectorAll('tbody tr[data-k]').forEach(tr => tr.onclick = e => { if (e.target.closest('a,button,select,input,textarea')) return; clique(ls[+tr.dataset.k]); });
   };
@@ -229,14 +229,10 @@ function vPartidos() {
   $view.innerHTML = `
 <div class="head"><div><div class="eyebrow">${D.T.plural} em exercício, por partido atual · ${D.T.nome}</div><h1>Partidos</h1></div><button class="btn" id="exp">Exportar CSV</button></div>
 <div class="cols">
-<section class="card c3"><div class="pnl-h"><div><h2>Alinhamento ao agro e governismo por partido</h2><div class="sub">Ordenado pelo alinhamento. Partidos com as duas barras longas seguem o governo e ainda assim votam com o agro: são os votos a disputar.</div></div><div class="legend"><span><i style="background:#2F8F5B"></i>Alinhamento ao agro</span><span><i style="background:#5B6F8F"></i>Governismo geral</span></div></div>
-<div style="margin-top:14px">
-<div style="display:grid;grid-template-columns:110px 1fr 1fr;gap:6px 18px;font-size:12.5px;color:var(--tinta2);padding-bottom:6px;border-bottom:1px solid var(--linha2)"><span>Partido</span><span>Alinhamento ao agro</span><span>Governismo geral</span></div>
-${[...P].filter(p => p.alinh != null).sort((a, b) => b.alinh - a.alinh).map(p => `<a href="#/deputados?partido=${encodeURIComponent(p.sigla)}" style="display:grid;grid-template-columns:110px 1fr 1fr;gap:6px 18px;align-items:center;padding:7px 0;border-bottom:1px solid var(--linha2);text-decoration:none;color:var(--tinta)" data-tip="${esc(p.sigla)}: ${p.n} ${D.T.pluralMin}, ${p.fpa} na FPA">
-<span><b>${esc(p.sigla)}</b> <span class="muted" style="font-size:12px">${p.n}</span></span>
-<span style="display:flex;align-items:center;gap:8px"><span class="trilho" style="flex:1"><span style="width:${p.alinh}%;background:${p.alinh >= 65 ? '#2F8F5B' : p.alinh <= 35 ? '#A8323E' : '#A3A690'}"></span></span><span class="num" style="width:28px;text-align:right">${p.alinh}</span></span>
-<span style="display:flex;align-items:center;gap:8px"><span class="trilho" style="flex:1"><span style="width:${p.gov ?? 0}%;background:#5B6F8F"></span></span><span class="num" style="width:36px;text-align:right">${pctTxt(p.gov)}</span></span></a>`).join('')}
-</div></section>
+<section class="card c3"><div class="pnl-h"><div><h2>Governismo × alinhamento ao agro</h2><div class="sub">Cada círculo é um partido, do tamanho da bancada; o eixo se ajusta aos dados. Acima e à direita das linhas tracejadas estão os partidos que seguem o governo e ainda assim votam com o agro. Clique para ver os ${D.T.pluralMin}.</div></div>
+<div class="legend"><span><i style="background:#2F8F5B;border-radius:50%"></i>Alinhado (65 ou mais)</span><span><i style="background:#A3A690;border-radius:50%"></i>Entre 35 e 65</span><span><i style="background:#A8323E;border-radius:50%"></i>Contrário</span></div></div>
+${dispersaoPartidos(P.filter(p => p.gov != null && p.alinh != null).map(p => ({ x: p.gov, y: p.alinh, n: p.n, rotulo: p.sigla, href: '#/deputados?partido=' + encodeURIComponent(p.sigla), cor: p.alinh >= 65 ? '#2F8F5B' : p.alinh <= 35 ? '#A8323E' : '#8C8F7A', titulo: `${p.sigla}: ${p.n} ${D.T.pluralMin}, alinhamento ${p.alinh}, governismo ${p.gov}%, ${p.fpa} na FPA` })), { eixoX: 'Governismo geral (% de votos com a orientação do governo)', eixoY: 'Alinhamento ao agro' })}
+</section>
 <section class="card c1 prose"><h2>Como ler</h2><ul style="padding-left:18px;font-size:14px">
 <li><b>Alinhamento:</b> média dos ${D.T.pluralMin} do partido; percentual de votos iguais à posição da FPA.</li>
 <li><b>Governismo geral:</b> todas as votações nominais em que o governo orientou Sim ou Não; <b>no agro:</b> só as votações do agro.</li>
@@ -690,7 +686,7 @@ function vPauta(arg) {
 ${lista.length ? `<div class="pauta">
 <nav class="lista-sessoes" aria-label="Sessões">${lista.map(x => { const sem = x.itens.filter(i => !posProp(i.chave)).length; return `<a href="#/pauta/${encodeURIComponent(x.id)}" class="${x === sel ? 'on' : ''}"><div style="font-weight:600">${quando(x)}</div><div class="muted" style="font-size:13px">${esc(x.orgao === 'PLEN' ? 'Plenário' : x.orgao)} · ${x.itens.length} itens${sem ? ` · <span style="color:var(--con-d)">${sem} sem posição</span>` : ''}${x.manual ? ' · cadastrada' : ''}</div></a>`; }).join('')}</nav>
 <div style="display:flex;flex-direction:column;gap:14px">
-<div class="pnl-h"><div><h2>${esc(sel.titulo)}</h2><div class="sub">${quando(sel)} · ${esc(sel.orgao === 'PLEN' ? 'Plenário' : sel.orgao)}${sel.manual ? ` · cadastrada por ${esc(sel.autor || 'equipe')}` : ''}</div></div>${sel.manual && POS.logado() ? '<button class="btn peq" id="delSessao">Remover sessão</button>' : ''}</div>
+<div class="pnl-h"><div><h2>${esc(sel.titulo)}</h2><div class="sub">${quando(sel)} · ${esc(sel.orgao === 'PLEN' ? 'Plenário' : sel.orgao)}${sel.manual ? ` · cadastrada por ${esc(sel.autor || 'equipe')}` : ''}</div></div><div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn ouro" id="btnBoletim">Boletim para WhatsApp</button>${sel.manual && POS.logado() ? '<button class="btn peq" id="delSessao">Remover sessão</button>' : ''}</div></div>
 ${sel.itens.map((it, i) => itemPauta(it, i)).join('')}
 </div></div>` : '<div class="pnl empty">Nenhuma sessão com pauta publicada. Quando a ordem do dia sair, cadastre a sessão aqui.</div>'}`;
   ligarPosicoes(document.getElementById('view'));
@@ -718,7 +714,51 @@ ${sel.itens.map((it, i) => itemPauta(it, i)).join('')}
     const data = document.getElementById('sData').value, chave = data + '-' + Math.random().toString(36).slice(2, 6);
     try { D.pos = await POS.salvar(D.casa, { tipo: 'sessao', chave, data, titulo: document.getElementById('sTit').value || 'Sessão deliberativa', itens }); location.hash = '#/pauta/m-' + chave; } catch (er) { alert(er.message); }
   };
+  document.getElementById('btnBoletim')?.addEventListener('click', () => abrirBoletim(sel));
   document.getElementById('delSessao')?.addEventListener('click', async () => { if (!confirm('Remover esta sessão cadastrada?')) return; D.pos = await POS.salvar(D.casa, { tipo: 'sessao', chave: sel.chaveManual, remover: true }); location.hash = '#/pauta'; });
+}
+
+// ---------- boletim para WhatsApp ----------
+function textoBoletim(sess, op) {
+  const d = new Date(sess.data + 'T12:00:00');
+  const DIA = ['Domingo', 'Segunda-feira', 'Terça-feira', 'Quarta-feira', 'Quinta-feira', 'Sexta-feira', 'Sábado'];
+  const ORI = { favoravel: ['✅', 'SIM'], contraria: ['❌', 'NÃO'], indiferente: ['⚪', 'LIBERADO'] };
+  const curto = (t, n) => (t.length > n ? t.slice(0, n - 1).trimEnd() + '…' : t);
+  const L = [`*🌾 FPA | ORIENTAÇÃO DE VOTO*`, `*${D.T.nome} · ${sess.orgao === 'PLEN' ? 'Plenário' : sess.orgao}*`, `📅 ${DIA[d.getDay()]}, ${String(d.getDate()).padStart(2, '0')}/${String(d.getMonth() + 1).padStart(2, '0')}${sess.hora ? ` às ${sess.hora.replace(':', 'h')}` : ''}`];
+  if (sess.titulo) L.push(`_${sess.titulo}_`);
+  L.push('');
+  let n = 0;
+  for (const it of sess.itens) {
+    const o = posProp(it.chave); if (op.soPos && !o) continue; n++;
+    const [ic, tx] = ORI[o?.pos] || ['⏳', 'EM ANÁLISE'];
+    L.push(`*${n}. ${it.rotulo}*`);
+    if (op.ementa && it.ementa) L.push(curto(it.ementa, 150));
+    if (op.relator && it.relator) L.push(`Relator: ${it.relator}`);
+    L.push(`${ic} *FPA: ${tx}*`);
+    if (o?.nota) L.push(`_${o.nota}_`);
+    if (op.dest) {
+      const ds = D.pos?.destaques?.[it.chave] || [];
+      for (const x of ds) L.push(`    ↳ ${x.bancada ? x.bancada + ': ' : ''}${curto(x.texto || 'Destaque', 80)} → ${x.pos === 'S' ? '✅ *SIM*' : '❌ *NÃO*'}`);
+    }
+    L.push('');
+  }
+  if (!n) L.push('_Nenhum item com orientação definida ainda._', '');
+  L.push('━━━━━━━━━━━━━━', '✅ Sim   ❌ Não   ⚪ Liberado   ⏳ Em análise', '_Frente Parlamentar da Agropecuária_');
+  return L.join('\n');
+}
+function zapParaHTML(t) {
+  return esc(t).replace(/\*([^*\n]+)\*/g, '<b>$1</b>').replace(/(^|\s)_([^_\n]+)_(?=\s|$)/g, '$1<i>$2</i>').replace(/\n/g, '<br>');
+}
+function abrirBoletim(sess) {
+  const dlg = document.getElementById('dlgBoletim');
+  const op = () => ({ ementa: document.getElementById('bEmenta').checked, dest: document.getElementById('bDest').checked, relator: document.getElementById('bRelator').checked, soPos: document.getElementById('bSoPos').checked });
+  let texto = '';
+  const atualizar = () => { texto = textoBoletim(sess, op()); document.getElementById('bPrevia').innerHTML = zapParaHTML(texto); document.getElementById('bZap').href = 'https://wa.me/?text=' + encodeURIComponent(texto); document.getElementById('bMsg').textContent = ''; };
+  ['bEmenta', 'bDest', 'bRelator', 'bSoPos'].forEach(id => document.getElementById(id).onchange = atualizar);
+  document.getElementById('bCopiar').onclick = async () => { try { await navigator.clipboard.writeText(texto); document.getElementById('bMsg').textContent = 'Texto copiado.'; } catch { const ta = Object.assign(document.createElement('textarea'), { value: texto }); document.body.appendChild(ta); ta.select(); document.execCommand('copy'); ta.remove(); document.getElementById('bMsg').textContent = 'Texto copiado.'; } };
+  const sh = document.getElementById('bShare'); sh.hidden = !navigator.share; sh.onclick = () => navigator.share({ text: texto }).catch(() => {});
+  document.getElementById('bFechar').onclick = () => dlg.close();
+  atualizar(); dlg.showModal();
 }
 
 function itemPauta(it, i) {
@@ -845,6 +885,48 @@ ${[['tema', 'Afinidade com o tema (projetos de autoria)'], ['fala', 'Fala sobre 
     { titulo: 'projetos_no_tema', valor: 'temaN' }, { titulo: 'falas_no_tema', valor: 'falaN' }, { titulo: 'alinhamento', valor: x => Math.round(x.alinh) }, { titulo: 'posicao_estrategica', valor: 'cargo' }, { titulo: 'presenca', valor: 'pres' }, { titulo: 'justificativa', valor: x => x.porque.join('; ') }], ultimo);
 }
 
+// ---------- EQUIPE (administração de acessos) ----------
+async function vEquipe() {
+  if (!POS.ehAdmin()) { $view.innerHTML = `<div class="pnl empty">Só administradores gerenciam a equipe. ${POS.logado() ? '' : '<button class="btn ouro" id="eqEntrar">Entrar</button>'}</div>`; document.getElementById('eqEntrar')?.addEventListener('click', abrirLogin); return; }
+  $view.innerHTML = `<div class="head"><div><div class="contexto">Quem pode editar posições, pauta, destaques e publicações. Cada alteração fica registrada com o nome da pessoa.</div><h1>Equipe</h1></div></div>
+${POS.ehLocal() ? '<p class="aviso">Modo de demonstração: fora do Netlify, a lista fica só neste navegador.</p>' : ''}
+<div class="cols">
+<section class="pnl c1"><h2>Adicionar pessoa</h2>
+<form id="fUser" style="display:flex;flex-direction:column;gap:10px;margin-top:12px">
+<label class="field">Nome completo<input type="text" id="uNome" required></label>
+<label class="field">Usuário (para entrar)<input type="text" id="uLogin" placeholder="maria.silva" autocapitalize="none" spellcheck="false" required></label>
+<label class="field">Senha inicial (mínimo 8 caracteres)<input type="text" id="uSenha" minlength="8" required></label>
+<label class="field">Permissão<select id="uPapel"><option value="editor">Editor: marca posições, pauta e destaques</option><option value="admin">Administrador: também gerencia a equipe</option></select></label>
+<p class="erro" id="uErro" hidden></p>
+<div><button class="btn pri" type="submit">Adicionar à equipe</button></div></form>
+<p class="sub" style="margin-top:14px">Depois, envie à pessoa o endereço do site, o usuário e a senha inicial. Ela entra em “Entrar para editar”.</p></section>
+<section class="pnl flush c2"><div class="pnl-h"><h2>Pessoas com acesso</h2></div><div id="tU"><div class="empty">Carregando…</div></div></section></div>`;
+  const desenhar = async () => {
+    let lista = []; try { lista = await POS.listarUsuarios(); } catch (e) { document.getElementById('tU').innerHTML = `<div class="empty">${esc(e.message)}</div>`; return; }
+    tabela(document.getElementById('tU'), { linhas: [{ login: 'admin', nome: 'Administrador (senha no Netlify)', papel: 'admin', ativo: true, fixo: true }, ...lista], vazio: 'Ninguém adicionado ainda.', colunas: [
+      { t: 'Nome', v: u => u.nome, h: u => `<b>${esc(u.nome)}</b><div class="quem">${esc(u.login)}</div>` },
+      { t: 'Permissão', h: u => `<span class="chip ${u.papel === 'admin' ? 'am' : 'n'}">${u.papel === 'admin' ? 'Administrador' : 'Editor'}</span>` },
+      { t: 'Situação', h: u => (u.ativo ? '<span class="chip g">Ativo</span>' : '<span class="chip rd">Bloqueado</span>') },
+      { t: 'Desde', h: u => (u.criadoEm ? `${dataBR(u.criadoEm)}<div class="quem">por ${esc(u.criadoPor || '')}</div>` : '–') },
+      { t: 'Ações', h: u => u.fixo ? '' : `<div style="display:flex;gap:6px;flex-wrap:wrap"><button class="btn peq" data-acao="senha" data-l="${esc(u.login)}">Nova senha</button><button class="btn peq" data-acao="${u.ativo ? 'bloquear' : 'ativar'}" data-l="${esc(u.login)}">${u.ativo ? 'Bloquear' : 'Reativar'}</button><button class="btn peq" data-acao="remover" data-l="${esc(u.login)}">Remover</button></div>` }] });
+    document.querySelectorAll('#tU [data-acao]').forEach(b => b.onclick = async () => {
+      const u = lista.find(x => x.login === b.dataset.l), ac = b.dataset.acao;
+      try {
+        if (ac === 'senha') { const nova = prompt(`Nova senha para ${u.nome} (mínimo 8 caracteres):`); if (!nova) return; await POS.salvarUsuario({ login: u.login, nome: u.nome, papel: u.papel, senha: nova }); alert('Senha alterada. Envie a nova senha para a pessoa.'); }
+        if (ac === 'bloquear' || ac === 'ativar') await POS.salvarUsuario({ login: u.login, nome: u.nome, papel: u.papel, ativo: ac === 'ativar' });
+        if (ac === 'remover') { if (!confirm(`Remover ${u.nome} da equipe?`)) return; await POS.salvarUsuario({ login: u.login, remover: true }); }
+        desenhar();
+      } catch (e) { alert(e.message); }
+    });
+  };
+  document.getElementById('fUser').onsubmit = async e => {
+    e.preventDefault(); const err = document.getElementById('uErro'); err.hidden = true;
+    try { await POS.salvarUsuario({ nome: document.getElementById('uNome').value.trim(), login: document.getElementById('uLogin').value.trim(), senha: document.getElementById('uSenha').value, papel: document.getElementById('uPapel').value }); e.target.reset(); desenhar(); }
+    catch (er) { err.textContent = er.message; err.hidden = false; }
+  };
+  desenhar();
+}
+
 // ---------- METODOLOGIA ----------
 function vMetodologia() {
   const m = D.meta, sen = D.casa === 'senado';
@@ -885,7 +967,7 @@ Quóruns: maioria absoluta de ${D.T.absoluta} e três quintos de ${D.T.pec}. Qua
 }
 
 // ---------- roteador ----------
-const VIEWS = { indicacao: vIndicacao, proposicoes: vProposicoes, pauta: vPauta, orientacoes: vOrientacoes, '': vPainel, votacoes: vVotacoes, votacao: vVotacao, partidos: vPartidos, deputados: vDeputados, deputado: vDeputado, comissoes: vComissoes, previsao: vPrevisao, metodologia: vMetodologia };
+const VIEWS = { equipe: vEquipe, indicacao: vIndicacao, proposicoes: vProposicoes, pauta: vPauta, orientacoes: vOrientacoes, '': vPainel, votacoes: vVotacoes, votacao: vVotacao, partidos: vPartidos, deputados: vDeputados, deputado: vDeputado, comissoes: vComissoes, previsao: vPrevisao, metodologia: vMetodologia };
 
 function render() {
   const { nome, arg } = rota();
@@ -913,10 +995,13 @@ function atualizarLogin() {
   const b = document.getElementById('btnLogin');
   b.textContent = POS.logado() ? `${POS.nomeUsuario() || 'Equipe'} · sair` : 'Entrar para editar';
   b.classList.toggle('logado', POS.logado());
+  let eq = document.querySelector('#navLinks a[data-route="equipe"]');
+  if (POS.ehAdmin() && !eq) { eq = document.createElement('a'); eq.href = '#/equipe'; eq.dataset.route = 'equipe'; eq.textContent = 'Equipe'; document.getElementById('navLinks').appendChild(eq); }
+  if (!POS.ehAdmin() && eq) eq.remove();
 }
 function abrirLogin() {
   const dlg = document.getElementById('dlgLogin'); document.getElementById('lgErro').hidden = true;
-  document.getElementById('lgNome').value = POS.nomeUsuario(); dlg.showModal();
+  document.getElementById('lgNome').value = POS.loginUsuario(); dlg.showModal();
 }
 
 async function carregarCasa(c) {

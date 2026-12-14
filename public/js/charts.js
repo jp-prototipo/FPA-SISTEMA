@@ -96,3 +96,43 @@ export function nuvem(termos, selecionado) {
     return `<button type="button" data-termo="${esc(t)}" data-tip="${esc(t)}: ${bruto} ${bruto === 1 ? 'menção' : 'menções'}${tema ? ' · ' + esc(tema) : ''}" style="font-size:${(13 + f * 30).toFixed(0)}px;font-weight:${tema || f > .45 ? 700 : 500};color:${cor};${sel ? 'text-decoration:underline' : ''}">${esc(t)}</button>`;
   }).join('');
 }
+
+// dispersão com eixos ajustados aos dados e rótulos que não se sobrepõem
+// pontos: [{x, y (0-100), n (tamanho), rotulo, cor, titulo, href}]
+export function dispersaoPartidos(pontos, { eixoX, eixoY, refX = 50, refY = 50 } = {}) {
+  if (!pontos.length) return '<div class="empty">Sem dados</div>';
+  const W = 720, H = 440, L = 58, R = 18, T = 18, B = 52;
+  const ext = (k, ref) => { const vs = pontos.map(p => p[k]).concat(ref); let lo = Math.min(...vs), hi = Math.max(...vs); const pad = Math.max(6, (hi - lo) * 0.1); lo = Math.max(0, Math.floor((lo - pad) / 10) * 10); hi = Math.min(100, Math.ceil((hi + pad) / 10) * 10); return [lo, hi]; };
+  const [x0, x1] = ext('x', refX), [y0, y1] = ext('y', refY);
+  const X = v => L + (v - x0) / (x1 - x0) * (W - L - R), Y = v => H - B - (v - y0) / (y1 - y0) * (H - T - B);
+  const rmax = Math.max(...pontos.map(p => p.n));
+  const pts = pontos.map(p => ({ ...p, cx: X(p.x), cy: Y(p.y), r: 5 + 11 * Math.sqrt(p.n / rmax) }));
+  const caixas = pts.map(p => ({ x: p.cx - p.r, y: p.cy - p.r, w: 2 * p.r, h: 2 * p.r }));
+  const bate = (a, b) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
+  const rot = [];
+  for (const p of [...pts].sort((a, b) => b.n - a.n)) {
+    const w = p.rotulo.length * 7.6 + 6, h = 16;
+    const cand = []; for (const d of [0, 10, 22, 36]) for (const [dx, dy] of [[1, 0], [-1, 0], [0, -1], [0, 1], [1, -1], [-1, -1], [1, 1], [-1, 1]]) cand.push([dx, dy, d]);
+    let ok = null;
+    for (const [dx, dy, d] of cand) {
+      const ox = dx * (p.r + 4 + d), oy = dy * (p.r + 4 + d);
+      const bx = dx > 0 ? p.cx + ox : dx < 0 ? p.cx + ox - w : p.cx - w / 2, by = dy < 0 ? p.cy + oy - h : dy > 0 ? p.cy + oy : p.cy - h / 2;
+      const c = { x: bx, y: by, w, h };
+      if (c.x < L || c.x + w > W - 4 || c.y < 2 || c.y + h > H - B) continue;
+      if (rot.some(o => bate(o, c)) || caixas.some(o => bate(o, c))) continue;
+      ok = { ...c, d }; break;
+    }
+    if (!ok) ok = { x: p.cx + p.r + 3, y: p.cy - 8, w, h, d: 0 };
+    rot.push(ok); p.lab = ok;
+  }
+  const passo = v => (v[1] - v[0] > 50 ? 20 : 10);
+  const gx = [], gy = []; for (let v = x0; v <= x1; v += passo([x0, x1])) gx.push(v); for (let v = y0; v <= y1; v += passo([y0, y1])) gy.push(v);
+  return `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(eixoX)} por ${esc(eixoY)}" style="width:100%;height:auto;font-family:IBM Plex Sans,sans-serif">
+${gx.map(v => `<line x1="${X(v)}" x2="${X(v)}" y1="${T}" y2="${H - B}" stroke="var(--linha2)"/><text x="${X(v)}" y="${H - B + 18}" font-size="12" fill="#6E7A72" text-anchor="middle">${v}</text>`).join('')}
+${gy.map(v => `<line x1="${L}" x2="${W - R}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--linha2)"/><text x="${L - 8}" y="${Y(v) + 4}" font-size="12" fill="#6E7A72" text-anchor="end">${v}</text>`).join('')}
+${refX > x0 && refX < x1 ? `<line x1="${X(refX)}" x2="${X(refX)}" y1="${T}" y2="${H - B}" stroke="#9AA39C" stroke-dasharray="4 4"/>` : ''}${refY > y0 && refY < y1 ? `<line x1="${L}" x2="${W - R}" y1="${Y(refY)}" y2="${Y(refY)}" stroke="#9AA39C" stroke-dasharray="4 4"/>` : ''}
+<text x="${(L + W - R) / 2}" y="${H - 10}" font-size="12.5" fill="#4E5B53" text-anchor="middle">${esc(eixoX)}</text>
+<text x="16" y="${(T + H - B) / 2}" font-size="12.5" fill="#4E5B53" text-anchor="middle" transform="rotate(-90 16 ${(T + H - B) / 2})">${esc(eixoY)}</text>
+${pts.map(p => `<a href="${esc(p.href || '#')}" data-tip="${esc(p.titulo)}">${p.lab.d > 0 ? `<line x1="${p.cx}" y1="${p.cy}" x2="${p.lab.x + p.lab.w / 2}" y2="${p.lab.y + p.lab.h / 2}" stroke="#9AA39C" stroke-width="1"/>` : ''}<circle cx="${p.cx.toFixed(1)}" cy="${p.cy.toFixed(1)}" r="${p.r.toFixed(1)}" fill="${p.cor}" fill-opacity=".22" stroke="${p.cor}" stroke-width="1.8"/><circle cx="${p.cx.toFixed(1)}" cy="${p.cy.toFixed(1)}" r="2" fill="${p.cor}"/><text x="${(p.lab.x + p.lab.w / 2).toFixed(1)}" y="${(p.lab.y + 12).toFixed(1)}" font-size="12.5" font-weight="700" fill="#17261F" text-anchor="middle" paint-order="stroke" stroke="#FBFBF7" stroke-width="3">${esc(p.rotulo)}</text></a>`).join('')}
+</svg>`;
+}

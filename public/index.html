@@ -45,13 +45,19 @@
 <div id="tip" role="tooltip" hidden></div>
 <dialog id="dlgLogin">
   <form method="dialog" id="fLogin">
-    <h2>Entrar para editar posições</h2>
-    <p class="sub">A senha é definida pela equipe técnica no Netlify. Seu nome fica registrado em cada alteração.</p>
-    <label class="field">Seu nome<input type="text" id="lgNome" autocomplete="name" required></label>
+    <h2>Entrar para editar</h2>
+    <p class="sub">Use o usuário e a senha criados pelo administrador. Seu nome fica registrado em cada alteração.</p>
+    <label class="field">Usuário<input type="text" id="lgNome" autocomplete="username" autocapitalize="none" spellcheck="false" required></label>
     <label class="field">Senha<input type="password" id="lgSenha" autocomplete="current-password" required></label>
     <p class="erro" id="lgErro" hidden></p>
     <div class="acoes"><button class="btn" value="cancel" formnovalidate>Cancelar</button><button class="btn pri" id="lgOk" value="ok">Entrar</button></div>
   </form>
+</dialog>
+<dialog id="dlgBoletim" class="dlg-largo">
+  <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px"><div><h2>Boletim de orientações</h2><p class="sub">Pronto para colar no WhatsApp. Negrito e itálico aparecem formatados no aplicativo.</p></div><button class="btn peq" type="button" id="bFechar">Fechar</button></div>
+  <div class="filters" style="margin:10px 0"><label class="chk"><input type="checkbox" id="bEmenta" checked> Ementa</label><label class="chk"><input type="checkbox" id="bDest" checked> Destaques</label><label class="chk"><input type="checkbox" id="bRelator"> Relator</label><label class="chk"><input type="checkbox" id="bSoPos"> Só itens com orientação</label></div>
+  <div class="zap"><div class="balao" id="bPrevia"></div></div>
+  <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:14px"><button class="btn pri" type="button" id="bCopiar">Copiar texto</button><a class="btn ouro" id="bZap" target="_blank" rel="noopener">Abrir no WhatsApp</a><button class="btn" type="button" id="bShare" hidden>Compartilhar</button><span class="sub" id="bMsg" style="align-self:center"></span></div>
 </dialog>
 <script type="module" src="js/app.js"></script>
 </body>

@@ -3,18 +3,25 @@
 // POST /api/posicoes  (cabeçalho x-senha)    -> grava uma alteração
 // A senha é a variável de ambiente ADMIN_SENHA, configurada no painel do Netlify.
 import { getStore } from '@netlify/blobs';
+import { scryptSync, randomBytes, timingSafeEqual } from 'node:crypto';
 
 const vazio = () => ({ props: {}, votacoes: {}, destaques: {}, sessoes: {}, acompanhadas: {}, posts: {}, redes: {}, historico: [] });
 const json = (d, status = 200) => new Response(JSON.stringify(d), { status, headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' } });
 const POS = new Set(['favoravel', 'contraria', 'indiferente', 'S', 'N', null]);
 const limpa = (s, n = 500) => (s == null ? null : String(s).slice(0, n));
 
-function senhaOk(req) {
-  const esperada = process.env.ADMIN_SENHA || '';
-  const dada = req.headers.get('x-senha') || '';
-  if (!esperada || dada.length !== esperada.length) return false;
-  let d = 0; for (let i = 0; i < dada.length; i++) d |= dada.charCodeAt(i) ^ esperada.charCodeAt(i);
-  return d === 0;
+// ---------- usuários ----------
+// O administrador entra com o usuário "admin" e a senha ADMIN_SENHA. Os demais usuários ficam guardados com senha cifrada (scrypt).
+const iguais = (a, b) => { const x = Buffer.from(String(a)), y = Buffer.from(String(b)); return x.length === y.length && timingSafeEqual(x, y); };
+const cifrar = (senha, sal = randomBytes(16).toString('hex')) => `${sal}:${scryptSync(String(senha), sal, 32).toString('hex')}`;
+const confere = (senha, guardado) => { const [sal, h] = String(guardado || '').split(':'); return !!sal && iguais(scryptSync(String(senha), sal, 32).toString('hex'), h); };
+async function autenticar(req, store) {
+  const login = (req.headers.get('x-usuario') || '').trim().toLowerCase(), senha = req.headers.get('x-senha') || '';
+  if (!login || !senha) return null;
+  if (login === 'admin') return process.env.ADMIN_SENHA && iguais(senha, process.env.ADMIN_SENHA) ? { login: 'admin', nome: 'Administrador', papel: 'admin' } : null;
+  const us = (await store.get('usuarios', { type: 'json' })) || {};
+  const u = us[login];
+  return u && u.ativo !== false && confere(senha, u.senha) ? { login, nome: u.nome, papel: u.papel || 'editor' } : null;
 }
 
 export default async (req) => {
@@ -23,14 +30,42 @@ export default async (req) => {
   const store = getStore({ name: 'radar-fpa', consistency: 'strong' });
 
   if (req.method === 'GET') {
-    if (url.searchParams.get('verificar') === '1') return json({ ok: senhaOk(req), configurada: !!process.env.ADMIN_SENHA });
+    if (url.searchParams.get('verificar') === '1') { const u = await autenticar(req, store); return json({ ok: !!u, usuario: u, configurada: !!process.env.ADMIN_SENHA }); }
+    if (url.searchParams.get('usuarios') === '1') {
+      const u = await autenticar(req, store); if (u?.papel !== 'admin') return json({ erro: 'Só administradores.' }, 403);
+      const us = (await store.get('usuarios', { type: 'json' })) || {};
+      return json(Object.entries(us).map(([login, x]) => ({ login, nome: x.nome, papel: x.papel, ativo: x.ativo !== false, criadoEm: x.criadoEm, criadoPor: x.criadoPor })));
+    }
     return json((await store.get(casa, { type: 'json' })) || vazio());
   }
   if (req.method !== 'POST') return json({ erro: 'Método não permitido' }, 405);
   if (!process.env.ADMIN_SENHA) return json({ erro: 'Defina a variável ADMIN_SENHA no Netlify para liberar a edição.' }, 503);
-  if (!senhaOk(req)) return json({ erro: 'Senha incorreta.' }, 401);
+  const usuario = await autenticar(req, store);
+  if (!usuario) return json({ erro: 'Usuário ou senha incorretos.' }, 401);
 
   let b; try { b = await req.json(); } catch { return json({ erro: 'Corpo inválido' }, 400); }
+  if (b.acao === 'usuario') { // gestão da equipe (só administradores)
+    if (usuario.papel !== 'admin') return json({ erro: 'Só administradores podem gerenciar a equipe.' }, 403);
+    const us = (await store.get('usuarios', { type: 'json' })) || {};
+    const login = String(b.login || '').trim().toLowerCase().replace(/[^a-z0-9._-]/g, '');
+    if (!login || login === 'admin') return json({ erro: 'Login inválido. Use letras, números, ponto ou hífen.' }, 400);
+    if (b.remover) delete us[login];
+    else {
+      const atual = us[login] || {};
+      if (!atual.senha && !b.senha) return json({ erro: 'Defina uma senha inicial.' }, 400);
+      if (b.senha && String(b.senha).length < 8) return json({ erro: 'A senha precisa ter pelo menos 8 caracteres.' }, 400);
+      us[login] = { ...atual, nome: limpa(b.nome, 80) || atual.nome || login, papel: b.papel === 'admin' ? 'admin' : 'editor', ativo: b.ativo !== false,
+        senha: b.senha ? cifrar(b.senha) : atual.senha, criadoEm: atual.criadoEm || new Date().toISOString(), criadoPor: atual.criadoPor || usuario.nome };
+    }
+    await store.setJSON('usuarios', us);
+    return json({ ok: true });
+  }
+  if (b.acao === 'trocarSenha') {
+    if (usuario.login === 'admin') return json({ erro: 'A senha do administrador é trocada na variável ADMIN_SENHA do Netlify.' }, 400);
+    if (!b.nova || String(b.nova).length < 8) return json({ erro: 'A nova senha precisa ter pelo menos 8 caracteres.' }, 400);
+    const us = (await store.get('usuarios', { type: 'json' })) || {}; us[usuario.login].senha = cifrar(b.nova); await store.setJSON('usuarios', us);
+    return json({ ok: true });
+  }
   const c = b.casa === 'senado' ? 'senado' : 'camara';
   if (b.acao === 'recalcular') {
     if (!process.env.BUILD_HOOK_URL) return json({ erro: 'Defina BUILD_HOOK_URL no Netlify para recalcular pelo site.' }, 503);
@@ -39,7 +74,7 @@ export default async (req) => {
   }
   const dados = (await store.get(c, { type: 'json' })) || vazio();
   for (const k of Object.keys(vazio())) dados[k] ||= vazio()[k];
-  const chave = limpa(b.chave, 120), autor = limpa(b.autor, 80) || 'equipe', em = new Date().toISOString();
+  const chave = limpa(b.chave, 120), autor = usuario.nome, em = new Date().toISOString();
   if (!chave) return json({ erro: 'Chave ausente' }, 400);
 
   switch (b.tipo) {

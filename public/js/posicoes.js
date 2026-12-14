@@ -3,7 +3,8 @@
 const VAZIO = () => ({ props: {}, votacoes: {}, destaques: {}, sessoes: {}, acompanhadas: {}, posts: {}, redes: {}, historico: [] });
 const cache = {};
 let modoLocal = false;
-const sess = { get nome() { return sessionStorage.getItem('radar-nome') || ''; }, get senha() { return sessionStorage.getItem('radar-senha') || ''; } };
+const sess = { get nome() { return localStorage.getItem('radar-nome') || ''; }, get login() { return localStorage.getItem('radar-login') || ''; }, get papel() { return localStorage.getItem('radar-papel') || ''; }, get senha() { return sessionStorage.getItem('radar-senha') || ''; } };
+const cab = () => ({ 'x-usuario': sess.login, 'x-senha': sess.senha });
 
 export const logado = () => !!sess.senha;
 export const ehLocal = () => modoLocal;
@@ -21,17 +22,38 @@ export async function carregar(casa, forcar = false) {
   return cache[casa];
 }
 
-export async function entrar(nome, senha) {
-  if (modoLocal) { sessionStorage.setItem('radar-nome', nome); sessionStorage.setItem('radar-senha', 'local'); return { ok: true }; }
-  const r = await fetch('/api/posicoes?verificar=1', { headers: { 'x-senha': senha } });
+export async function entrar(login, senha) {
+  login = String(login || '').trim().toLowerCase();
+  if (modoLocal) { localStorage.setItem('radar-login', login); localStorage.setItem('radar-nome', login === 'admin' ? 'Administrador' : login); localStorage.setItem('radar-papel', login === 'admin' ? 'admin' : 'editor'); sessionStorage.setItem('radar-senha', 'local'); return { ok: true }; }
+  const r = await fetch('/api/posicoes?verificar=1', { headers: { 'x-usuario': login, 'x-senha': senha } });
   const j = await r.json().catch(() => ({}));
-  if (!j.configurada) return { ok: false, erro: 'A senha de edição ainda não foi configurada no Netlify (variável ADMIN_SENHA).' };
-  if (!j.ok) return { ok: false, erro: 'Senha incorreta.' };
-  sessionStorage.setItem('radar-nome', nome); sessionStorage.setItem('radar-senha', senha);
+  if (!j.configurada) return { ok: false, erro: 'A edição ainda não foi liberada: falta a variável ADMIN_SENHA no Netlify.' };
+  if (!j.ok) return { ok: false, erro: 'Usuário ou senha incorretos.' };
+  localStorage.setItem('radar-login', j.usuario.login); localStorage.setItem('radar-nome', j.usuario.nome); localStorage.setItem('radar-papel', j.usuario.papel);
+  sessionStorage.setItem('radar-senha', senha);
   return { ok: true };
 }
 export function sair() { sessionStorage.removeItem('radar-senha'); }
 export const nomeUsuario = () => sess.nome;
+export const loginUsuario = () => sess.login;
+export const ehAdmin = () => logado() && sess.papel === 'admin';
+
+// equipe (somente administradores)
+export async function listarUsuarios() {
+  if (modoLocal) { try { return JSON.parse(localStorage.getItem('radar-usuarios') || '[]'); } catch { return []; } }
+  const r = await fetch('/api/posicoes?usuarios=1', { headers: cab() }); const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(j.erro || `Erro ${r.status}`); return j;
+}
+export async function salvarUsuario(u) {
+  if (modoLocal) { const l = await listarUsuarios(); const i = l.findIndex(x => x.login === u.login); if (u.remover) l.splice(i, 1); else if (i >= 0) l[i] = { ...l[i], ...u, senha: undefined }; else l.push({ ...u, senha: undefined, ativo: true, criadoEm: new Date().toISOString(), criadoPor: sess.nome }); localStorage.setItem('radar-usuarios', JSON.stringify(l)); return; }
+  const r = await fetch('/api/posicoes', { method: 'POST', headers: { 'content-type': 'application/json', ...cab() }, body: JSON.stringify({ acao: 'usuario', ...u }) });
+  const j = await r.json().catch(() => ({})); if (!r.ok) throw new Error(j.erro || `Erro ${r.status}`);
+}
+export async function trocarSenha(nova) {
+  if (modoLocal) return;
+  const r = await fetch('/api/posicoes', { method: 'POST', headers: { 'content-type': 'application/json', ...cab() }, body: JSON.stringify({ acao: 'trocarSenha', nova }) });
+  const j = await r.json().catch(() => ({})); if (!r.ok) throw new Error(j.erro || `Erro ${r.status}`); sessionStorage.setItem('radar-senha', nova);
+}
 
 // grava uma alteração; aplica localmente na hora (otimista) e devolve os dados atualizados
 export async function salvar(casa, corpo) {
@@ -40,7 +62,7 @@ export async function salvar(casa, corpo) {
     const d = cache[casa] || VAZIO(); aplicar(d, payload);
     localStorage.setItem('radar-pos-' + casa, JSON.stringify(d)); return d;
   }
-  const r = await fetch('/api/posicoes', { method: 'POST', headers: { 'content-type': 'application/json', 'x-senha': sess.senha }, body: JSON.stringify(payload) });
+  const r = await fetch('/api/posicoes', { method: 'POST', headers: { 'content-type': 'application/json', ...cab() }, body: JSON.stringify(payload) });
   const j = await r.json().catch(() => ({}));
   if (!r.ok) { if (r.status === 401) sair(); throw new Error(j.erro || `Erro ${r.status}`); }
   if (j.dados) cache[casa] = { ...VAZIO(), ...j.dados };

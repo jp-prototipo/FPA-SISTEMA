@@ -55,6 +55,14 @@ Para liberar a edição, no Netlify vá em **Site configuration → Environment 
 
 Depois de criar as variáveis, faça um novo deploy (**Deploys → Trigger deploy**). Quem só consulta o site não precisa de senha.
 
+### Equipe com acesso individual
+
+1. Entre no site com o usuário `admin` e a senha `ADMIN_SENHA`.
+2. Abra a aba **Equipe** (aparece só para administradores) e adicione cada pessoa: nome, usuário, senha inicial e permissão (editor ou administrador).
+3. Envie à pessoa o endereço do site, o usuário e a senha. Ela entra em **Entrar para editar**.
+
+Na mesma aba é possível gerar nova senha, bloquear ou remover alguém. As senhas ficam guardadas cifradas, e cada alteração registra o nome de quem fez.
+
 ## Redes sociais
 
 Os perfis oficiais (Instagram, X, Facebook, YouTube) vêm dos dados abertos da Câmara e do Senado. No perfil de cada parlamentar, a equipe pode colar legendas de publicações; o sistema classifica os temas e compara com os discursos no plenário. A leitura automática de publicações do Instagram exige acesso autorizado pela Meta (por exemplo, a Meta Content Library, para instituições aprovadas) ou um fornecedor de dados contratado; quando houver esse acesso, os dados entram na mesma estrutura (tipo `post` da API `/api/posicoes`).
