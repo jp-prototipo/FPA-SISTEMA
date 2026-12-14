@@ -26,11 +26,12 @@ export const TERMOS = {
 };
 export async function loadAll(casa = 'camara') {
   const pre = casa === 'senado' ? 'senado-' : '';
-  const [meta, deputados, partidos, votacoes, votos, comissoes] = await Promise.all(['meta', 'deputados', 'partidos', 'votacoes', 'votos', 'comissoes'].map(n => load(pre + n)));
+  const [meta, deputados, partidos, votacoes, votos, comissoes, orientacoes, proposicoes, pauta, serie] = await Promise.all(['meta', 'deputados', 'partidos', 'votacoes', 'votos', 'comissoes', 'orientacoes', 'proposicoes', 'pauta', 'serie'].map(n => load(pre + n).catch(() => null)));
+  if (!meta || !deputados) throw new Error('dados da casa indisponíveis');
   const depById = new Map(deputados.map(d => [d.id, d]));
   const idx = new Map(votos.deputados.map((id, i) => [id, i]));
   const votoDe = (votId, depId) => { const s = votos.votos[votId]; const i = idx.get(depId); return s && i != null ? s[i] : '-'; };
-  return { casa, T: TERMOS[casa], meta, deputados, partidos, votacoes, votos, comissoes, depById, votoDe, emExercicio: deputados.filter(d => d.exercicio) };
+  return { casa, T: TERMOS[casa], meta, deputados, partidos: partidos || [], votacoes: (votacoes || []).filter(v => v.agro !== false), votacoesTodas: votacoes || [], votos: votos || { deputados: [], votos: {} }, comissoes: comissoes || [], orientacoes, proposicoes: proposicoes || [], pauta: pauta || [], serie: serie || [], partidoBySigla: new Map((partidos || []).map(p => [p.sigla, p])), depById, votoDe, emExercicio: deputados.filter(d => d.exercicio) };
 }
 
 // APIs oficiais: no Netlify passam pelo proxy /api/camara e /api/senado (sem problema de CORS); fora dele vão direto.
@@ -87,3 +88,53 @@ export function phi(z) {
   const p = d * t * (0.3193815 + t * (-0.3565638 + t * (1.781478 + t * (-1.821256 + t * 1.330274))));
   return z > 0 ? 1 - p : p;
 }
+
+// ---------- modelo por orientações (v1) ----------
+export const FONTES = ['GOV', 'OPOS', 'MAI', 'MIN', 'PART', 'FPA'];
+export const FONTE_NOME = { GOV: 'Governo', OPOS: 'Oposição', MAI: 'Maioria', MIN: 'Minoria', PART: 'Partido', FPA: 'FPA' };
+export const sig = z => 1 / (1 + Math.exp(-z));
+// cenário: { GOV, OPOS, MAI, MIN, FPA } em -1/0/1 e partidos: { sigla: -1/0/1 | undefined (modelo) }
+export function probPartido(D, sigla, c) {
+  const w = D.partidoBySigla.get(sigla)?.wOri || D.meta.modelo?.oriGeral || [0, 0, 0, 0, 0, 0];
+  return sig(w[0] + w[1] * c.GOV + w[2] * c.OPOS + w[3] * c.MAI + w[4] * c.MIN + w[5] * c.FPA);
+}
+export function probVoto(D, d, c, categoria) {
+  const ov = c.partidos?.[d.partido];
+  const part = ov === undefined || ov === '' ? 2 * probPartido(D, d.partido, c) - 1 : Number(ov);
+  const x = [1, c.GOV, c.OPOS, c.MAI, c.MIN, part, c.FPA];
+  const w = d.w || D.meta.modelo?.geral || [0, 0, 0, 0, 0, 0, 0];
+  let z = 0; const contrib = [];
+  for (let k = 0; k < 7; k++) { z += w[k] * x[k]; if (k) contrib.push([FONTES[k - 1], w[k] * x[k]]); }
+  if (categoria && d.off?.[categoria]) { z += d.off[categoria]; contrib.push(['TEMA', d.off[categoria]]); }
+  return { p: Math.min(0.99, Math.max(0.01, sig(z))), contrib, part };
+}
+export function foto(d, tam = 40) {
+  const ini = esc(d.nome.split(' ').filter(Boolean).map(s => s[0]).slice(0, 2).join(''));
+  const src = String(d.foto || '').replace(/^http:/, 'https:');
+  return `<span class="foto" style="width:${tam}px;height:${tam}px;font-size:${Math.round(tam * .36)}px">${ini}${src ? `<img src="${esc(src)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()">` : ''}</span>`;
+}
+
+// ---------- busca ----------
+// Entende "PEC 45/2019", "pec 45", "PL 2159", "2159/2021", "plp" (tipo, número e ano exatos);
+// qualquer outro texto vira busca por palavras, todas obrigatórias, pelo começo de cada palavra.
+const TIPOS_PROP = 'pec|plp|pdl|mpv|plv|pls|plc|prs|pds|pdc|pl|req|ric|inc|prc|msc';
+const RX_CONSULTA = new RegExp(`^(${TIPOS_PROP})?\\.?\\s*(?:n[ºo°.]*\\s*)?(\\d{1,5})?(?:\\s*(?:[/\\-]|de)\\s*(\\d{2}|\\d{4}))?$`);
+export function consulta(q) {
+  const t = norm(q).trim().replace(/\s+/g, ' ');
+  if (!t) return null;
+  const m = t.match(RX_CONSULTA);
+  if (m && (m[1] || m[2])) return { tipo: m[1] ? m[1].toUpperCase() : null, numero: m[2] ? Number(m[2]) : null, ano: m[3] ? (m[3].length === 2 ? 2000 + Number(m[3]) : Number(m[3])) : null };
+  return { palavras: t.replace(/[^a-z0-9 ]/g, ' ').split(' ').filter(Boolean) };
+}
+export function partesRotulo(rotulo) {
+  const r = String(rotulo || '').match(/([A-Za-z]+)\s*(\d+)\s*\/\s*(\d{4})/);
+  return r ? { tipo: r[1].toUpperCase(), numero: Number(r[2]), ano: Number(r[3]) } : null;
+}
+export function bate(cq, rotulo, texto = '') {
+  if (!cq) return true;
+  if (cq.palavras) { const h = ' ' + norm(`${rotulo} ${texto}`).replace(/[^a-z0-9]+/g, ' ') + ' '; return cq.palavras.every(w => h.includes(' ' + w)); }
+  const r = partesRotulo(rotulo); if (!r) return false;
+  return (!cq.tipo || r.tipo === cq.tipo) && (cq.numero == null || r.numero === cq.numero) && (cq.ano == null || r.ano === cq.ano);
+}
+// busca nome de pessoa: todas as palavras, pelo começo de cada uma ("joao silva" acha "João da Silva")
+export function bateNome(q, nome) { const ws = norm(q).replace(/[^a-z0-9 ]/g, ' ').split(' ').filter(Boolean); const h = ' ' + norm(nome).replace(/[^a-z0-9]+/g, ' ') + ' '; return ws.every(w => h.includes(' ' + w)); }

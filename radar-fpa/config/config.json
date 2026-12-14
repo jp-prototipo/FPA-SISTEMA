@@ -172,5 +172,434 @@
     "CCJ",
     "CI",
     "CDR"
-  ]
+  ],
+  "categorias": {
+    "Agro e abastecimento": {
+      "temas": [
+        "Agricultura, Pecuária, Pesca e Extrativismo",
+        "Estrutura Fundiária"
+      ],
+      "palavras": [
+        "rural",
+        "agropecu",
+        "agricult",
+        "pecuári",
+        "agronegócio",
+        "fundiári",
+        "reforma agrária",
+        "plano safra",
+        "pesca",
+        "abastecimento"
+      ]
+    },
+    "Meio ambiente e energia": {
+      "temas": [
+        "Meio Ambiente e Desenvolvimento Sustentável",
+        "Energia, Recursos Hídricos e Minerais"
+      ],
+      "palavras": [
+        "meio ambiente",
+        "ambiental",
+        "florest",
+        "clima",
+        "carbono",
+        "energia",
+        "mineração",
+        "petróleo",
+        "combustív",
+        "hídric",
+        "saneamento"
+      ]
+    },
+    "Economia e tributos": {
+      "temas": [
+        "Economia",
+        "Finanças Públicas e Orçamento",
+        "Indústria, Comércio e Serviços"
+      ],
+      "palavras": [
+        "tribut",
+        "imposto",
+        "orçament",
+        "fiscal",
+        "crédito",
+        "juros",
+        "dívida",
+        "financeir",
+        "econômic",
+        "comércio",
+        "empresa"
+      ]
+    },
+    "Trabalho e previdência": {
+      "temas": [
+        "Trabalho e Emprego",
+        "Previdência e Assistência Social"
+      ],
+      "palavras": [
+        "trabalh",
+        "emprego",
+        "previdênc",
+        "aposentad",
+        "salário",
+        "assistência social",
+        "bolsa família"
+      ]
+    },
+    "Saúde": {
+      "temas": [
+        "Saúde"
+      ],
+      "palavras": [
+        "saúde",
+        "sus",
+        "hospital",
+        "medicament",
+        "médic",
+        "vacina"
+      ]
+    },
+    "Educação, cultura e esporte": {
+      "temas": [
+        "Educação",
+        "Arte, Cultura e Religião",
+        "Esporte e Lazer",
+        "Turismo"
+      ],
+      "palavras": [
+        "educa",
+        "ensino",
+        "escola",
+        "universidade",
+        "cultura",
+        "esporte",
+        "turismo"
+      ]
+    },
+    "Segurança e justiça": {
+      "temas": [
+        "Segurança Pública",
+        "Direito Penal e Processual Penal",
+        "Defesa e Segurança",
+        "Direito e Justiça"
+      ],
+      "palavras": [
+        "segurança pública",
+        "penal",
+        "crime",
+        "polícia",
+        "armas",
+        "prisão",
+        "presídio",
+        "defesa nacional"
+      ]
+    },
+    "Direitos e costumes": {
+      "temas": [
+        "Direitos Humanos e Minorias"
+      ],
+      "palavras": [
+        "direitos humanos",
+        "mulher",
+        "criança",
+        "indígena",
+        "racial",
+        "aborto",
+        "família",
+        "gênero",
+        "deficiência"
+      ]
+    },
+    "Infraestrutura e cidades": {
+      "temas": [
+        "Viação, Transporte e Mobilidade",
+        "Cidades e Desenvolvimento Urbano",
+        "Comunicações"
+      ],
+      "palavras": [
+        "transporte",
+        "rodovia",
+        "ferrovia",
+        "porto",
+        "trânsito",
+        "mobilidade",
+        "urbano",
+        "habitação",
+        "telecomunica",
+        "internet"
+      ]
+    },
+    "Estado, política e eleições": {
+      "temas": [
+        "Administração Pública",
+        "Política, Partidos e Eleições",
+        "Processo Legislativo e Atuação Parlamentar",
+        "Direito Constitucional"
+      ],
+      "palavras": [
+        "eleitoral",
+        "eleição",
+        "partido",
+        "servidor",
+        "administração pública",
+        "emenda constitucional",
+        "congresso"
+      ]
+    },
+    "Ciência e tecnologia": {
+      "temas": [
+        "Ciência, Tecnologia e Inovação",
+        "Ciências Exatas e da Terra"
+      ],
+      "palavras": [
+        "tecnologia",
+        "inovação",
+        "inteligência artificial",
+        "dados pessoais",
+        "digital",
+        "pesquisa científica"
+      ]
+    },
+    "Relações exteriores": {
+      "temas": [
+        "Relações Internacionais e Comércio Exterior"
+      ],
+      "palavras": [
+        "acordo internacional",
+        "tratado",
+        "exterior",
+        "diplomat",
+        "mercosul"
+      ]
+    },
+    "Consumidor e direito civil": {
+      "temas": [
+        "Direito e Defesa do Consumidor",
+        "Direito Civil e Processual Civil"
+      ],
+      "palavras": [
+        "consumidor",
+        "código civil",
+        "processo civil",
+        "contrato"
+      ]
+    }
+  },
+  "modelo": {
+    "lambdaGlobal": 1,
+    "lambdaPartido": 20,
+    "lambdaIndividual": 8,
+    "kOffset": 8,
+    "fracaoTeste": 0.2
+  },
+  "nucleoFPA": {
+    "_instrucoes": "Lideranças cujo voto majoritário define a orientação histórica da FPA quando não há posição registrada pela equipe. Use o nome parlamentar.",
+    "camara": [
+      "Pedro Lupion",
+      "Arnaldo Jardim",
+      "Tião Medeiros",
+      "Zé Vitor",
+      "Pezenti",
+      "Evair de Melo"
+    ],
+    "senado": [
+      "Tereza Cristina",
+      "Jaime Bagattoli"
+    ],
+    "minimoVotos": {
+      "camara": 2,
+      "senado": 1
+    }
+  },
+  "autoridade": {
+    "_explicacao": "Índice de autoridade. anoInicial: desde quando contar autorias e relatorias. diasParada: sem andamento há mais desses dias = parada. pesos: participação de cada dimensão na nota final (somam 1). cargos: regras de pontuação, avaliadas em ordem (vale a primeira que casar); 'titulo' e 'orgao' são expressões regulares sem acento e em minúsculas; 'escalaBancada' faz o peso variar entre peso e pesoMax conforme o tamanho da bancada. comissoes: peso da presidência de cada comissão (vice vale 35% disso). eleicoes: arquivos públicos de resultado do TSE (em 2022, deputados e senadores estão na eleição 546, a estadual do 1º turno).",
+    "anoInicial": 2019,
+    "diasParada": 180,
+    "pesos": {
+      "cargos": 0.65,
+      "avanco": 0.05,
+      "votos": 0.2,
+      "experiencia": 0.1
+    },
+    "eleicoes": [
+      {
+        "ano": 2022,
+        "url": "https://resultados.tse.jus.br/oficial/ele2022/546/dados-simplificados/{uf}/{uf}-c{cargo}-e000546-r.json",
+        "cargoCamara": "0006",
+        "cargoSenado": "0005"
+      }
+    ],
+    "combinacaoCargos": {
+      "demaisAtuais": 0.25,
+      "anteriores": 0.4
+    },
+    "cargos": [
+      {
+        "nome": "Presidente da Casa",
+        "titulo": "^presidente",
+        "orgao": "mesa",
+        "peso": 100
+      },
+      {
+        "nome": "1º vice-presidente da Mesa",
+        "titulo": "^(1|primeir).*vice",
+        "orgao": "mesa",
+        "peso": 70
+      },
+      {
+        "nome": "2º vice-presidente da Mesa",
+        "titulo": "^(2|segund).*vice",
+        "orgao": "mesa",
+        "peso": 55
+      },
+      {
+        "nome": "1º secretário da Mesa",
+        "titulo": "^(1|primeir).*secretari",
+        "orgao": "mesa",
+        "peso": 50
+      },
+      {
+        "nome": "Secretário da Mesa",
+        "titulo": "secretari",
+        "orgao": "mesa",
+        "peso": 42
+      },
+      {
+        "nome": "Suplente da Mesa",
+        "titulo": "suplente",
+        "orgao": "mesa",
+        "peso": 18
+      },
+      {
+        "nome": "Líder do Governo",
+        "titulo": "^lider",
+        "orgao": "governo",
+        "peso": 85
+      },
+      {
+        "nome": "Presidente nacional de partido",
+        "titulo": "presidente (nacional )?(de|do) partido|presidente nacional",
+        "orgao": "",
+        "peso": 80
+      },
+      {
+        "nome": "Presidente da FPA",
+        "titulo": "^presidente",
+        "orgao": "agropecuaria|fpa",
+        "peso": 85
+      },
+      {
+        "nome": "Líder da Oposição",
+        "titulo": "^lider",
+        "orgao": "oposicao",
+        "peso": 75
+      },
+      {
+        "nome": "Líder da Maioria",
+        "titulo": "^lider",
+        "orgao": "maioria",
+        "peso": 70
+      },
+      {
+        "nome": "Líder da Minoria",
+        "titulo": "^lider",
+        "orgao": "minoria",
+        "peso": 70
+      },
+      {
+        "nome": "Relator-geral do Orçamento",
+        "titulo": "relator.?geral",
+        "orgao": "",
+        "peso": 70
+      },
+      {
+        "nome": "Líder de partido ou bloco",
+        "titulo": "^lider",
+        "orgao": "",
+        "peso": 35,
+        "pesoMax": 70,
+        "escalaBancada": true
+      },
+      {
+        "nome": "Vice-presidente ou coordenador da FPA",
+        "titulo": "vice|coordenador|secretari|diretor",
+        "orgao": "agropecuaria|fpa",
+        "peso": 45
+      },
+      {
+        "nome": "Presidente de outra frente parlamentar",
+        "titulo": "^presidente|coordenador",
+        "orgao": "frente",
+        "peso": 25
+      },
+      {
+        "nome": "Vice-líder do Governo",
+        "titulo": "vice.?lider",
+        "orgao": "governo",
+        "peso": 30
+      },
+      {
+        "nome": "Vice-líder",
+        "titulo": "vice.?lider",
+        "orgao": "",
+        "peso": 10
+      },
+      {
+        "nome": "Presidente de CPI ou comissão especial",
+        "titulo": "^presidente",
+        "orgao": "cpi|parlamentar de inquerito|especial|temporaria|mista",
+        "peso": 45
+      },
+      {
+        "nome": "Presidente de comissão",
+        "titulo": "^presidente",
+        "orgao": "",
+        "peso": 40,
+        "porComissao": true
+      },
+      {
+        "nome": "Vice-presidente de comissão",
+        "titulo": "vice.?presidente",
+        "orgao": "",
+        "peso": 14,
+        "porComissao": true,
+        "fracao": 0.35
+      }
+    ],
+    "comissoes": {
+      "CCJC": 70,
+      "CCJ": 70,
+      "CFT": 65,
+      "CAE": 65,
+      "CMO": 65,
+      "CAPADR": 60,
+      "CRA": 60,
+      "CMADS": 50,
+      "CMA": 50,
+      "CINDRE": 45,
+      "CDR": 45,
+      "CI": 50,
+      "CVT": 40,
+      "CME": 45,
+      "CPOVOS": 40
+    },
+    "instagram": {
+      "_explicacao": "Seguidores no Instagram. Fonte 1 (opcional): API oficial da Meta, com IG_USER_ID e IG_TOKEN no Netlify. Fonte 2: Apify, com APIFY_TOKEN no Netlify; lê os perfis que a Meta não trouxe. diasValidade: de quantos em quantos dias reler cada perfil (cada leitura no Apify é cobrada).",
+      "versaoApi": "v27.0",
+      "diasValidade": 3,
+      "apify": {
+        "ator": "apify/instagram-profile-scraper",
+        "diasValidade": 7,
+        "maxPorRodada": 700,
+        "esperaSegundos": 240
+      }
+    }
+  },
+  "cargosFPA": {
+    "_explicacao": "Cargos na diretoria da FPA definidos pela equipe. Têm prioridade sobre o que vem dos dados abertos. Use o nome parlamentar.",
+    "camara": {
+      "Pedro Lupion": "Presidente"
+    },
+    "senado": {}
+  }
 }

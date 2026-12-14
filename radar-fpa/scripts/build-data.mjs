@@ -8,6 +8,9 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { analisar, classificarTexto, redesDe, temasDasFalas, nomeBate } from './lib/analise.mjs';
+import { situacao, novoAut, contar, addCargo, anoLegislatura, forcaDeVoto, votosEleicao, finalizar, TIPOS_AUTORIA } from './lib/autoridade.mjs';
+import { seguidoresInstagram, usuarioInstagram } from './lib/instagram.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const OUT = path.join(ROOT, 'public', 'data');
@@ -110,6 +113,13 @@ if (fpa) {
   const m = await apiAll(`/frentes/${fpa.id}/membros`);
   for (const d of m) membrosFPA.set(Number(d.id), d.titulo || 'Membro');
   fpa.membros = membrosFPA.size;
+}
+// cargos da diretoria definidos pela equipe (config.cargosFPA) têm prioridade
+for (const [nome, cargo] of Object.entries(cfg.cargosFPA?.camara || {})) {
+  const hit = [...deputadosAtuais.values()].find(d => nomeBate(nome, d.nome));
+  if (hit) { membrosFPA.set(hit.id, cargo); log('FPA: cargo da equipe', nome, '→', cargo); } else log('FPA: cargo da equipe sem deputado correspondente:', nome);
+}
+if (fpa) {
   log('FPA', fpa.id, fpa.titulo, membrosFPA.size, 'membros');
 } else log('aviso: FPA não encontrada; a posição FPA usará só config/posicoes-fpa.json');
 
@@ -159,173 +169,215 @@ await pool(faltam, 6, async id => {
 });
 await fs.writeFile(cacheFile, JSON.stringify(cacheTemas));
 
-// ---------- 4. votações do agro ----------
-const kw = cfg.palavrasChaveAgro.map(norm);
-const temasAgro = cfg.temasCamaraAgro.map(norm);
-const taxo = Object.entries(cfg.taxonomia).map(([t, ks]) => [t, ks.map(norm)]);
-const agro = [];
-for (const [id, lista] of votos) {
-  const v = votacoes.get(id) || {}, p = props.get(id) || {};
-  const propId = String(g(p, 'proposicao_id', 'proposicao_.id') || g(v, 'ultimaApresentacaoProposicao_idProposicao') || '');
-  const temasCam = cacheTemas[propId] || [];
-  const desc = g(v, 'descricao') || g(p, 'descricao') || '';
-  const ementa = g(p, 'proposicao_ementa', 'proposicao_.ementa') || g(v, 'ultimaApresentacaoProposicao_descricao') || '';
-  const texto = norm(desc + ' ' + ementa + ' ' + (g(p, 'proposicao_titulo') || ''));
-  const porTema = temasCam.some(t => temasAgro.some(a => norm(t).includes(a)));
-  const porPalavra = kw.some(k => texto.includes(k));
-  if (!porTema && !porPalavra) continue;
-  const temas = taxo.filter(([, ks]) => ks.some(k => texto.includes(k))).map(([t]) => t);
-  const tipo = /destaque|dvs|emenda aglutinativa|supressiva/.test(texto) ? 'destaque'
-    : /requerimento|urgencia|retirada de pauta|adiamento|encerramento da discussao|quebra de intersticio/.test(texto) ? 'procedimento' : 'merito';
-  const sigla = g(p, 'proposicao_siglaTipo', 'proposicao_.siglaTipo'), num = g(p, 'proposicao_numero', 'proposicao_.numero'), ano = g(p, 'proposicao_ano', 'proposicao_.ano');
-  agro.push({
-    id, data: String(g(v, 'data', 'dataHoraRegistro') || g(p, 'data') || '').slice(0, 10),
-    orgao: g(v, 'siglaOrgao') || 'PLEN', descricao: desc, aprovacao: g(v, 'aprovacao') ?? null,
-    prop: propId ? { id: propId, rotulo: sigla ? `${sigla} ${num}/${ano}` : null, ementa } : null,
-    temasCamara: temasCam, temas: temas.length ? temas : ['Outros temas do agro'], tipo, peso: cfg.pesos[tipo] ?? 1,
-    orient: orient.get(id) || {}, lista
-  });
-}
-agro.sort((a, b) => b.data.localeCompare(a.data));
-log(agro.length, 'votações nominais do agro');
-
-// ---------- 5. posição FPA ----------
-for (const v of agro) {
-  let s = 0, n = 0;
-  for (const x of v.lista) { if (!membrosFPA.has(x.dep)) continue; const c = asNS(x.c); if (c === 'S') s++; else if (c === 'N') n++; }
-  v.fpaSim = s; v.fpaNao = n;
-  if (v.id in manual) { v.pos = manual[v.id] ? (norm(manual[v.id]).startsWith('s') ? 'S' : 'N') : null; v.posFonte = 'manual'; continue; }
-  const tot = s + n;
-  if (tot >= cfg.votosMinimosFPA && Math.max(s, n) / tot >= cfg.consensoMinimoFPA) { v.pos = s >= n ? 'S' : 'N'; v.posFonte = 'inferida'; }
-  else { v.pos = null; v.posFonte = tot ? 'dividida' : 'sem dados'; }
-}
-
-// ---------- 6. índices por deputado ----------
-const govKey = o => Object.keys(o).find(k => norm(k).startsWith('gov'));
-function oriPartido(o, partido) {
-  if (!partido) return null;
-  if (o[partido]) return o[partido];
-  const np = norm(partido);
-  const k = Object.keys(o).find(b => norm(b) === np) || Object.keys(o).find(b => norm(b).length > np.length + 2 && norm(b).includes(np));
-  return k ? o[k] : null;
-}
-const stats = new Map();
-const st = id => { if (!stats.has(id)) stats.set(id, { al: 0, alN: 0, gov: 0, govN: 0, fid: 0, fidN: 0, pres: 0, presN: 0, temas: {}, ultimo: null, primeiro: null, partidoVoto: null, nome: null, uf: null }); return stats.get(id); };
-for (const v of agro) {
-  const g0 = govKey(v.orient); const og = g0 ? asNS(v.orient[g0]) : null;
-  for (const x of v.lista) {
-    const s = st(x.dep), c = asNS(x.c);
-    s.nome = s.nome || x.nome; s.uf = s.uf || x.uf;
-    if (!s.ultimo || v.data > s.ultimo) { s.ultimo = v.data; s.partidoVoto = x.partido; }
-    if (!s.primeiro || v.data < s.primeiro) s.primeiro = v.data;
-    if (!c) continue;
-    if (v.pos) {
-      const ok = c === v.pos ? 1 : 0;
-      s.al += ok * v.peso; s.alN += v.peso;
-      for (const t of v.temas) { const T = s.temas[t] || (s.temas[t] = [0, 0]); T[0] += ok; T[1] += 1; }
-    }
-    if (og) { s.govN++; if (c === og) s.gov++; }
-    const op = asNS(oriPartido(v.orient, x.partido));
-    if (op) { s.fidN++; if (c === op) s.fid++; }
-  }
-}
-// governismo e fidelidade gerais: todas as votações nominais, não só as do agro
-const geral = new Map();
-for (const [id, lista] of votos) {
-  const o = orient.get(id) || {}; const k = govKey(o); const og = k ? asNS(o[k]) : null;
-  for (const x of lista) {
-    const c = asNS(x.c); if (!c) continue;
-    const G = geral.get(x.dep) || { gov: 0, govN: 0, fid: 0, fidN: 0 };
-    if (og) { G.govN++; if (c === og) G.gov++; }
-    const op = asNS(oriPartido(o, x.partido)); if (op) { G.fidN++; if (c === op) G.fid++; }
-    geral.set(x.dep, G);
-  }
-}
-// presença: votações do agro entre o primeiro e o último voto do deputado
-const presentes = new Map(agro.map(v => [v.id, new Set(v.lista.map(x => x.dep))]));
-for (const [id, s] of stats) for (const v of agro) if (v.data >= s.primeiro && v.data <= s.ultimo) { s.presN++; if (presentes.get(v.id).has(id)) s.pres++; }
-
-const pct = (a, b) => (b ? Math.round(100 * a / b) : null);
-const todosIds = new Set([...deputadosAtuais.keys(), ...stats.keys()]);
-const deputados = [...todosIds].map(id => {
-  const a = deputadosAtuais.get(id), s = stats.get(id) || st(id);
-  return {
-    id, nome: a?.nome || s.nome || String(id), partido: a?.partido || s.partidoVoto || null, uf: a?.uf || s.uf || null,
-    foto: a?.foto || `https://www.camara.leg.br/internet/deputado/bandep/${id}.jpg`, exercicio: !!a,
-    fpa: membrosFPA.has(id) ? membrosFPA.get(id) : null,
-    n: Math.round(s.alN), alinh: pct(s.al, s.alN), govAgro: pct(s.gov, s.govN), fidAgro: pct(s.fid, s.fidN), pres: pct(s.pres, s.presN),
-    gov: pct(geral.get(id)?.gov, geral.get(id)?.govN), fid: pct(geral.get(id)?.fid, geral.get(id)?.fidN),
-    temas: Object.fromEntries(Object.entries(s.temas).map(([t, [ok, n]]) => [t, [ok, n]]))
-  };
-}).sort((a, b) => a.nome.localeCompare(b.nome, 'pt'));
-
-// ---------- 7. índices por partido ----------
-const partidos = new Map();
-for (const d of deputados.filter(d => d.exercicio)) {
-  const P = partidos.get(d.partido) || { sigla: d.partido, n: 0, fpa: 0, alSum: 0, alN: 0, govSum: 0, govN: 0, gaSum: 0, gaN: 0 };
-  P.n++; if (d.fpa) P.fpa++;
-  if (d.alinh != null) { P.alSum += d.alinh; P.alN++; }
-  if (d.gov != null) { P.govSum += d.gov; P.govN++; }
-  if (d.govAgro != null) { P.gaSum += d.govAgro; P.gaN++; }
-  partidos.set(d.partido, P);
-}
-const rice = new Map(), contra = new Map();
-for (const v of agro) {
-  const porP = {};
-  for (const x of v.lista) { const c = asNS(x.c); if (!c) continue; const o = porP[x.partido] || (porP[x.partido] = { S: 0, N: 0, deps: [] }); o[c]++; o.deps.push([x.dep, c]); }
-  for (const [p, o] of Object.entries(porP)) {
-    const t = o.S + o.N; if (t >= 5) { const r = rice.get(p) || [0, 0]; r[0] += Math.abs(o.S - o.N) / t; r[1]++; rice.set(p, r); }
-    const op = asNS(oriPartido(v.orient, p));
-    if (v.pos && op && op !== v.pos) for (const [dep, c] of o.deps) { const m = contra.get(dep) || [0, 0]; m[1]++; if (c === v.pos) m[0]++; contra.set(dep, m); }
-  }
-}
-const negociaveis = new Set([...contra].filter(([, [ok, n]]) => n >= 3 && ok / n >= 0.5).map(([d]) => d));
-const partidosOut = [...partidos.values()].map(P => ({
-  sigla: P.sigla, n: P.n, fpa: P.fpa,
-  alinh: P.alN ? Math.round(P.alSum / P.alN) : null, gov: P.govN ? Math.round(P.govSum / P.govN) : null, govAgro: P.gaN ? Math.round(P.gaSum / P.gaN) : null,
-  coesao: rice.get(P.sigla) ? Math.round(100 * rice.get(P.sigla)[0] / rice.get(P.sigla)[1]) : null,
-  negociaveis: deputados.filter(d => d.exercicio && d.partido === P.sigla && negociaveis.has(d.id)).length
-})).sort((a, b) => b.n - a.n);
-for (const d of deputados) d.negociavel = negociaveis.has(d.id);
-
-// ---------- 8. comissões ----------
+// ---------- 4. comissões ----------
 const hoje = new Date().toISOString().slice(0, 10);
-const comissoes = (await pool(cfg.comissoes, 3, async sigla => {
+// todas as comissões permanentes (para simular qualquer etapa do despacho); as do config são as "acompanhadas"
+const permanentes = FIXTURES ? [] : (await apiAll('/orgaos?codTipoOrgao=2&itens=100')).filter(o => !o.dataFim || String(o.dataFim).slice(0, 10) >= hoje).map(o => String(o.sigla || '').toUpperCase()).filter(sg => /^C[A-Z]+$/.test(sg));
+const siglasCom = [...new Set([...cfg.comissoes, ...permanentes])];
+log('comissões permanentes:', siglasCom.length);
+const comissoes = (await pool(siglasCom, 3, async sigla => {
   const o = (await getJson(`${API}/orgaos?sigla=${sigla}`, { optional: true }))?.dados?.[0];
   if (!o) return null;
   const membros = (await apiAll(`/orgaos/${o.id}/membros?itens=100`))
     .filter(m => !m.dataFim || String(m.dataFim).slice(0, 10) >= hoje)
-    .map(m => ({ id: Number(m.id), cargo: m.titulo || 'Titular', codTitulo: m.codTitulo ?? null }));
+    .map(m => ({ id: Number(m.id), cargo: m.titulo || 'Titular', codTitulo: m.codTitulo ?? null, titular: !/suplente/i.test(m.titulo || '') }));
   const vist = new Set();
-  return { sigla, id: Number(o.id), nome: o.nome || o.apelido || sigla, membros: membros.filter(m => !vist.has(m.id) && vist.add(m.id)) };
+  return { sigla, id: Number(o.id), nome: o.nome || o.apelido || sigla, acomp: cfg.comissoes.includes(sigla), membros: membros.filter(m => !vist.has(m.id) && vist.add(m.id)) };
 })).filter(Boolean);
 
-// ---------- 9. saída ----------
-const depIndex = deputados.map(d => d.id);
-const pos = new Map(depIndex.map((id, i) => [id, i]));
-const votosOut = {};
-for (const v of agro) {
-  const arr = new Array(depIndex.length).fill('-');
-  for (const x of v.lista) if (pos.has(x.dep)) arr[pos.get(x.dep)] = x.c;
-  votosOut[v.id] = arr.join('');
-}
-const votacoesOut = agro.map(({ lista, ...v }) => {
-  const c = { S: 0, N: 0, O: 0, A: 0, P: 0 }; for (const x of lista) c[x.c]++;
-  const fpaVenceu = v.pos && v.aprovacao != null ? ((v.pos === 'S') === (Number(v.aprovacao) === 1)) : null;
-  return { ...v, placar: c, fpaVenceu };
-});
-
+// ---------- 4a. pauta das próximas sessões (plenário e comissões acompanhadas) ----------
+const fimPauta = new Date(Date.now() + 21 * 864e5).toISOString().slice(0, 10);
+const orgaosPauta = [{ id: 180, sigla: 'PLEN' }, ...comissoes.filter(c => c.acomp).map(c => ({ id: c.id, sigla: c.sigla }))];
+const eventos = (await pool(orgaosPauta, 3, async o => (await apiAll(`/eventos?idOrgao=${o.id}&dataInicio=${hoje}&dataFim=${fimPauta}&itens=100&ordem=ASC&ordenarPor=dataHoraInicio`)).map(e => ({ ...e, _sigla: o.sigla })))).flat();
+const pauta = (await pool(eventos, 4, async e => {
+  const itens = (await getJson(`${API}/eventos/${e.id}/pauta`, { optional: true }))?.dados || [];
+  const out = await pool(itens, 3, async it => {
+    const p = it.proposicao_ || it.proposicaoRelacionada_ || {};
+    if (!p.id) return null;
+    const rel = (await getJson(`${API}/proposicoes/${p.id}/relacionadas`, { optional: true }))?.dados || [];
+    return {
+      chave: String(p.id), rotulo: `${p.siglaTipo} ${p.numero}/${p.ano}`, ementa: p.ementa || '', regime: it.regime || null, topico: it.topico || null,
+      relator: it.relator ? `${it.relator.nome} (${it.relator.siglaPartido}-${it.relator.siglaUf})` : null, situacao: it.situacaoItem || null,
+      destaques: rel.filter(r => ['DTQ', 'EMP', 'EMA', 'SBE'].includes(r.siglaTipo)).map(r => ({ id: String(r.id), rotulo: `${r.siglaTipo} ${r.numero}/${r.ano}`, ementa: r.ementa || '' }))
+    };
+  });
+  return { id: String(e.id), casa: 'camara', data: String(e.dataHoraInicio || '').slice(0, 10), hora: String(e.dataHoraInicio || '').slice(11, 16), orgao: e._sigla,
+    titulo: e.descricaoTipo || e.descricao || 'Sessão', descricao: e.descricao || '', situacao: e.situacao || null, itens: out.filter(Boolean) };
+})).filter(e => e.itens.length).sort((a, b) => (a.data + a.hora).localeCompare(b.data + b.hora));
 await fs.mkdir(OUT, { recursive: true });
-const w = (f, d) => fs.writeFile(path.join(OUT, f), JSON.stringify(d));
-await w('meta.json', {
-  casa: 'camara',
-  geradoEm: new Date().toISOString(), amostra: !!FIXTURES, legislatura, anos, fpa,
-  totais: { votacoes: votacoes.size, nominais: votos.size, agro: agro.length, comPosicao: agro.filter(v => v.pos).length, deputados: deputadosAtuais.size },
-  taxonomia: Object.keys(cfg.taxonomia), comissoes: cfg.comissoes
+await fs.writeFile(path.join(OUT, 'pauta.json'), JSON.stringify(pauta));
+log('pauta:', pauta.length, 'sessões/reuniões com itens');
+
+// ---------- 4b. posições gravadas no painel do site (Netlify Blobs) ----------
+async function posicoesDoSite(casa) {
+  const base = process.env.URL; if (!base || FIXTURES) return null;
+  try { const r = await fetch(`${base}/api/posicoes?casa=${casa}`); if (r.ok) return await r.json(); } catch {}
+  return null;
+}
+const painel = await posicoesDoSite('camara');
+const posDe = p => (p === 'favoravel' || p === 'S' ? 'S' : p === 'contraria' || p === 'N' ? 'N' : null);
+if (painel) log('posições do painel:', Object.keys(painel.props || {}).length, 'proposições,', Object.keys(painel.votacoes || {}).length, 'votações');
+
+// ---------- 4c. proposições do agro apresentadas desde o ano inicial ----------
+const refTemas = await apiAll('/referencias/proposicoes/codTema');
+const codsAgro = refTemas.filter(t => cfg.temasCamaraAgro.some(a => norm(t.nome).includes(norm(a)))).map(t => t.cod);
+const propsExtras = [];
+for (const cod of codsAgro) {
+  const lst = await apiAll(`/proposicoes?codTema=${cod}&dataApresentacaoInicio=${cfg.anoInicial}-01-01&siglaTipo=PL,PLP,PEC,MPV,PDL&itens=100&ordem=DESC&ordenarPor=id`);
+  for (const x of lst) propsExtras.push({ id: x.id, rotulo: `${x.siglaTipo} ${x.numero}/${x.ano}`, ementa: x.ementa, ano: x.ano });
+}
+log('proposições do agro desde', cfg.anoInicial + ':', propsExtras.length);
+
+// ---------- 4d. autoria de proposições (para a indicação de relatores) ----------
+const ementaAgro = new Map(propsExtras.map(x => [String(x.id), x.ementa]));
+const autorias = new Map();
+for (const ano of anos) {
+  const [au, te] = await Promise.all(['proposicoesAutores', 'proposicoesTemas'].map(n => getJson(`${ARQ}/${n}/json/${n}-${ano}.json`, { optional: true })));
+  const temasDe = new Map();
+  for (const x of te?.dados || []) {
+    if (!['PL', 'PLP', 'PEC', 'PDL', 'MPV', 'PLV'].includes(x.siglaTipo)) continue;
+    const id = String(g(x, 'uriProposicao') || '').split('/').pop(); if (!id) continue;
+    (temasDe.get(id) || temasDe.set(id, []).get(id)).push(x.tema);
+  }
+  for (const x of au?.dados || []) {
+    const id = String(g(x, 'idProposicao') || String(g(x, 'uriProposicao') || '').split('/').pop());
+    const dep = Number(g(x, 'idDeputadoAutor') || String(g(x, 'uriAutor') || '').split('/').pop());
+    if (!dep || !temasDe.has(id)) continue;
+    const { cats, agro } = classificarTexto(cfg, ementaAgro.get(id) || '', temasDe.get(id));
+    const A = autorias.get(dep) || { n: 0, cats: {}, agro: {} };
+    A.n++; for (const c of cats) A.cats[c] = (A.cats[c] || 0) + 1; for (const t of agro) A.agro[t] = (A.agro[t] || 0) + 1;
+    autorias.set(dep, A);
+  }
+}
+log('autorias:', autorias.size, 'deputados com proposições');
+
+// ---------- 4e. redes sociais e temas das falas dos últimos 12 meses ----------
+const desdeFalas = new Date(Date.now() - 365 * 864e5).toISOString().slice(0, 10);
+const extrasDep = new Map();
+await pool([...deputadosAtuais.keys()], 8, async id => {
+  const det = (await getJson(`${API}/deputados/${id}`, { optional: true }))?.dados || {};
+  const urls = [...(det.redeSocial || []), det.ultimoStatus?.urlWebsite].filter(Boolean);
+  let textos = [];
+  for (let pag = 1; pag <= 2; pag++) {
+    const j = await getJson(`${API}/deputados/${id}/discursos?dataInicio=${desdeFalas}&ordenarPor=dataHoraInicio&ordem=DESC&itens=100&pagina=${pag}`, { optional: true });
+    textos = textos.concat((j?.dados || []).map(x => x.transcricao || x.sumario || '').filter(Boolean));
+    if (!(j?.links || []).some(l => l.rel === 'next')) break;
+  }
+  extrasDep.set(id, { redes: redesDe(urls), falas: temasDasFalas(cfg, textos) });
 });
-await w('deputados.json', deputados);
-await w('partidos.json', partidosOut);
-await w('votacoes.json', votacoesOut);
-await w('votos.json', { deputados: depIndex, votos: votosOut });
-await w('comissoes.json', comissoes);
-log('pronto:', OUT);
+log('redes e falas:', [...extrasDep.values()].filter(x => x.redes).length, 'com redes,', [...extrasDep.values()].filter(x => x.falas.n).length, 'com falas');
+
+// ---------- 4f. índice de autoridade: autoria, relatoria, tempo de casa, cargos, votos ----------
+const CA = cfg.autoridade || {};
+let eleicaoStatus = null;
+const AUT = new Map([...deputadosAtuais.keys()].map(id => [id, novoAut()]));
+const relatores = new Map(); // proposição → relator mais recente (do arquivo anual de proposições)
+if (!FIXTURES) {
+  const dias = CA.diasParada || 180;
+  for (let ano = CA.anoInicial || 2019; ano <= anoAtual; ano++) {
+    const [pr, au] = await Promise.all([getJson(`${ARQ}/proposicoes/json/proposicoes-${ano}.json`, { optional: true, timeout: 400000 }), getJson(`${ARQ}/proposicoesAutores/json/proposicoesAutores-${ano}.json`, { optional: true })]);
+    const st = new Map();
+    for (const x of pr?.dados || []) {
+      if (!TIPOS_AUTORIA.includes(g(x, 'siglaTipo'))) continue;
+      const id = String(g(x, 'id') || String(g(x, 'uri') || '').split('/').pop());
+      const txt = [g(x, 'ultimoStatus.descricaoSituacao', 'ultimoStatus_descricaoSituacao'), g(x, 'ultimoStatus.descricaoTramitacao', 'ultimoStatus_descricaoTramitacao'), g(x, 'ultimoStatus.despacho', 'ultimoStatus_despacho')].filter(Boolean).join(' ');
+      const sit = situacao(txt, g(x, 'ultimoStatus.dataHora', 'ultimoStatus_dataHora'), dias);
+      st.set(id, sit);
+      const rel = Number(String(g(x, 'ultimoStatus.uriRelator', 'ultimoStatus_uriRelator') || '').split('/').pop());
+      if (rel && AUT.has(rel)) contar(AUT.get(rel), 'rel', sit);
+      if (rel && sit !== 'arquivada' && sit !== 'aprovada') relatores.set(id, { id: rel, orgao: g(x, 'ultimoStatus.siglaOrgao', 'ultimoStatus_siglaOrgao') || null });
+    }
+    for (const x of au?.dados || []) {
+      const id = String(g(x, 'idProposicao') || String(g(x, 'uriProposicao') || '').split('/').pop());
+      const dep = Number(g(x, 'idDeputadoAutor') || String(g(x, 'uriAutor') || '').split('/').pop());
+      if (!st.has(id) || !AUT.has(dep) || Number(g(x, 'ordemAssinatura') ?? 1) !== 1) continue; // só o autor principal
+      contar(AUT.get(dep), 'prop', st.get(id));
+    }
+    log('autoridade: proposições de', ano, st.size);
+  }
+  const bulk = await getJson(`${ARQ}/deputados/json/deputados.json`, { optional: true });
+  for (const x of bulk?.dados || []) {
+    const id = Number(String(g(x, 'uri') || '').split('/').pop()), A = AUT.get(id); if (!A) continue;
+    const ini = Number(g(x, 'idLegislaturaInicial')); if (ini) { A.legislaturaInicial = ini; A.anosCasa = Math.max(0, anoAtual - anoLegislatura(ini)); }
+  }
+  for (let leg = legislatura - 2; leg <= legislatura; leg++) {
+    const j = await getJson(`${ARQ}/orgaosDeputados/json/orgaosDeputados-L${leg}.json`, { optional: true, timeout: 300000 });
+    for (const x of j?.dados || []) {
+      const id = Number(g(x, 'idDeputado') || String(g(x, 'uriDeputado', 'deputado_.uri') || '').split('/').pop()), A = AUT.get(id); if (!A) continue;
+      addCargo(A, { titulo: g(x, 'titulo', 'cargo', 'nomeCargo') || '', orgao: g(x, 'nomeOrgao', 'nomePublicacaoOrgao') || '', sigla: g(x, 'siglaOrgao'), inicio: g(x, 'dataInicio'), fim: g(x, 'dataFim') });
+    }
+  }
+  const lid = await apiAll(`/legislaturas/${legislatura}/lideres?itens=100`);
+  for (const x of lid) {
+    const id = Number(g(x, 'parlamentar.id') || String(g(x, 'parlamentar.uri') || '').split('/').pop()), A = AUT.get(id); if (!A) continue;
+    addCargo(A, { titulo: g(x, 'titulo') || 'Líder', orgao: g(x, 'bancada.nome') || 'Liderança', sigla: g(x, 'bancada.nome'), inicio: g(x, 'dataInicio'), fim: g(x, 'dataFim') });
+  }
+  eleicaoStatus = null; const eleicao = await votosEleicao({ eleicoes: CA.eleicoes, cargo: 'cargoCamara', atuais: deputadosAtuais, log });
+  for (const [id, e] of eleicao) AUT.get(id).eleicao = e;
+  eleicaoStatus = eleicao.status;
+} else {
+  // dados de exemplo: números fictícios só para mostrar a tela
+  let sd = 7; const r = () => (sd = (sd * 16807) % 2147483647) / 2147483647;
+  const idsDep = [...deputadosAtuais.keys()];
+  for (const x of propsExtras) if (r() < 0.6) relatores.set(String(x.id), { id: idsDep[Math.floor(r() * idsDep.length)], orgao: ['CAPADR', 'CMADS', 'CCJC', 'CFT'][Math.floor(r() * 4)] });
+  for (const [id, A] of AUT) {
+    A.propTotal = Math.floor(r() * 40); A.propAprov = Math.floor(A.propTotal * r() * 0.3); A.propParadas = Math.floor((A.propTotal - A.propAprov) * r()); A.propTramitando = A.propTotal - A.propAprov - A.propParadas;
+    A.relTotal = Math.floor(r() * 25); A.relAprov = Math.floor(A.relTotal * r() * 0.6); A.relParadas = Math.floor((A.relTotal - A.relAprov) * r() * 0.7); A.relTramitando = A.relTotal - A.relAprov - A.relParadas;
+    const ini = 57 - Math.floor(r() * r() * 7); A.legislaturaInicial = ini; A.anosCasa = anoAtual - anoLegislatura(ini);
+    A.eleicao = { votos: Math.round(40000 + r() * r() * 500000), pct: Math.round((0.5 + r() * 6) * 100) / 100, eleito: true, ano: 2022 };
+    if (r() < 0.12) addCargo(A, { titulo: 'Presidente', orgao: 'Comissão de Agricultura', sigla: 'CAPADR', inicio: '2025-03-01' });
+    if (r() < 0.10) addCargo(A, { titulo: 'Líder', orgao: 'Liderança do partido', sigla: 'LID' });
+    if (r() < 0.2) addCargo(A, { titulo: 'Vice-Presidente', orgao: 'Comissão de Meio Ambiente', sigla: 'CMADS', inicio: '2024-03-01', fim: '2025-02-01' });
+  }
+}
+for (const [id, cargo] of membrosFPA) if (AUT.has(id) && cargo && !/^membro$/i.test(cargo)) addCargo(AUT.get(id), { titulo: cargo, orgao: 'Frente Parlamentar da Agropecuária', sigla: 'FPA' });
+
+// ---------- 4g. blocos parlamentares (partido → bloco) ----------
+const blocos = {};
+if (!FIXTURES) {
+  for (const b of await apiAll(`/blocos?idLegislatura=${legislatura}&itens=100`)) {
+    const ps = await apiAll(`/blocos/${b.id}/partidos?itens=100`);
+    for (const x of ps) if (x.sigla) blocos[x.sigla] = b.nome;
+  }
+  log('blocos:', new Set(Object.values(blocos)).size, 'blocos,', Object.keys(blocos).length, 'partidos');
+}
+
+// ---------- 5. normalização de todas as votações nominais ----------
+const V = [];
+for (const [id, lista] of votos) {
+  const v = votacoes.get(id) || {}, p = props.get(id) || {};
+  const propId = String(g(p, 'proposicao_id', 'proposicao_.id') || g(v, 'ultimaApresentacaoProposicao_idProposicao') || '');
+  const desc = g(v, 'descricao') || g(p, 'descricao') || '';
+  const ementa = g(p, 'proposicao_ementa', 'proposicao_.ementa') || g(v, 'ultimaApresentacaoProposicao_descricao') || '';
+  const sigla = g(p, 'proposicao_siglaTipo', 'proposicao_.siglaTipo'), num = g(p, 'proposicao_numero', 'proposicao_.numero'), ano = g(p, 'proposicao_ano', 'proposicao_.ano');
+  const item = {
+    id, data: String(g(v, 'data', 'dataHoraRegistro') || g(p, 'data') || '').slice(0, 10), orgao: g(v, 'siglaOrgao') || 'PLEN', descricao: desc,
+    aprovacao: g(v, 'aprovacao') ?? null, prop: propId ? { id: propId, rotulo: sigla ? `${sigla} ${num}/${ano}` : null, ementa } : null,
+    temasOficiais: cacheTemas[propId] || [], texto: norm(desc + ' ' + ementa + ' ' + (g(p, 'proposicao_titulo') || '')),
+    orient: orient.get(id) || {}, lista
+  };
+  if (id in manual) item.posManual = manual[id] ? (norm(manual[id]).startsWith('s') ? 'S' : 'N') : null;
+  if (painel?.votacoes?.[id]) { item.posManual = posDe(painel.votacoes[id].pos); item.posManualFonte = 'painel FPA'; }
+  if (propId && painel?.props?.[propId]) item.posProp = posDe(painel.props[propId].pos);
+  V.push(item);
+}
+
+// força no plenário (vitórias e colegas que votam junto)
+for (const [id, f] of forcaDeVoto(V, deputadosAtuais.keys())) Object.assign(AUT.get(id), f);
+// seguidores no Instagram (API oficial da Meta, se configurada)
+const perfisIG = new Map();
+for (const id of deputadosAtuais.keys()) { const u = usuarioInstagram(painel?.redes?.[id]?.instagram || extrasDep.get(id)?.redes?.instagram); if (u) perfisIG.set(id, u); }
+const IG = FIXTURES ? new Map() : await seguidoresInstagram({ prefixo: '', perfis: perfisIG, OUT, cfg: CA.instagram, log });
+for (const [id, x] of IG) if (AUT.has(id)) {
+  const pr = x.recentes || [], dias = pr.length > 1 ? Math.max(1, (Date.parse(pr[0].d) - Date.parse(pr[pr.length - 1].d)) / 864e5) : null;
+  const media = k => { const v = pr.map(p => p[k]).filter(n => typeof n === 'number' && n >= 0); return v.length ? Math.round(v.reduce((a, b) => a + b, 0) / v.length) : null; };
+  AUT.get(id).instagram = { u: x.u, n: x.n, em: x.em.slice(0, 10), fonte: x.fonte || 'meta', posts: pr.length || null, porSemana: dias ? Math.round(10 * 7 * (pr.length - 1) / dias) / 10 : null, curtidas: media('l'), comentarios: media('c'), temas: pr.length ? temasDasFalas(cfg, pr.map(p => p.t)).temas : null };
+}
+for (const [id, A] of AUT) { const e = extrasDep.get(id) || {}; e.aut = finalizar(A); extrasDep.set(id, e); }
+log('autoridade calculada para', AUT.size, 'deputados');
+
+await analisar({
+  casa: 'camara', prefixo: '', V, atuais: deputadosAtuais, fpa: membrosFPA, comissoes, cfg, OUT,
+  metaExtra: { amostra: !!FIXTURES, legislatura, anos, fpa, blocos, instagram: IG.status || null, tse: eleicaoStatus },
+  fotoPadrao: id => `https://www.camara.leg.br/internet/deputado/bandep/${id}.jpg`, propsExtras, autorias, extrasDep, relatores
+});
