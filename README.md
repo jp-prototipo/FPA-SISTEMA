@@ -1,0 +1,66 @@
+# Radar Legislativo FPA
+
+Site de inteligência legislativa para a Frente Parlamentar da Agropecuária. Esta versão cobre a Câmara dos Deputados: votações do agro, partidos, comissões, perfil de cada deputado com nuvem de palavras dos discursos e previsão de placar com simulador.
+
+Tudo vem dos dados abertos oficiais da Câmara. Não há banco de dados nem servidor: a cada deploy, o Netlify roda um script que baixa os dados, calcula os índices e publica arquivos JSON junto com o site.
+
+## Estrutura
+
+```
+public/            site (HTML, CSS, JavaScript puros)
+  data/            JSON gerados pelo build (não editar à mão)
+scripts/
+  build-data.mjs   baixa e processa os dados da Câmara
+  make-fixtures.mjs gera dados fictícios para testar sem internet
+config/
+  config.json      anos, comissões, palavras-chave e taxonomia de temas do agro
+  posicoes-fpa.json posição oficial da FPA por votação (opcional)
+netlify.toml       build, proxy da API e cabeçalhos
+```
+
+## Publicar no Netlify (recomendado: via GitHub)
+
+1. Crie um repositório no GitHub e envie esta pasta.
+2. No Netlify: **Add new site → Import an existing project → GitHub** e escolha o repositório.
+3. O Netlify lê o `netlify.toml` sozinho: comando `node scripts/build-data.mjs`, pasta `public`. Clique em **Deploy**.
+4. O primeiro build leva alguns minutos, porque baixa os arquivos anuais de votações desde 2023.
+
+### Atualização automática
+
+1. No Netlify: **Site configuration → Build & deploy → Build hooks → Add build hook**. Copie a URL.
+2. No GitHub: **Settings → Secrets and variables → Actions → New repository secret**, nome `NETLIFY_BUILD_HOOK`, valor = a URL.
+3. O arquivo `.github/workflows/atualizar-dados.yml` dispara um novo build às 7h e às 19h (horário de Brasília). Também dá para disparar à mão na aba **Actions**.
+
+### Publicar arrastando a pasta (sem GitHub)
+
+Funciona, mas o Netlify não roda o build nesse modo. Gere os dados no seu computador antes (Node 18 ou mais novo):
+
+```
+npm run build
+```
+
+Depois arraste a pasta `public` para **app.netlify.com/drop**. A nuvem de palavras precisa do proxy do `netlify.toml`; neste modo ela tenta acessar a API da Câmara direto pelo navegador.
+
+## Rodar no computador
+
+```
+npm run exemplo   # dados fictícios, sem internet
+npm run build     # dados reais da Câmara
+npm run dev       # abre em http://localhost:8080
+```
+
+## Ajustes que a equipe da FPA deve fazer
+
+- **Posição oficial por votação:** em `config/posicoes-fpa.json`, informe `"id-da-votacao": "Sim"` ou `"Não"` (ou `null` para excluir). Sem isso, o sistema usa o voto da maioria dos membros da FPA, desde que pelo menos 60% deles tenham votado no mesmo sentido.
+- **O que conta como votação do agro:** palavras-chave e temas em `config/config.json`.
+- **Taxonomia de temas:** a lista `taxonomia` em `config/config.json` alimenta os filtros, o alinhamento por tema e o simulador.
+- **Comissões acompanhadas:** lista `comissoes`, com as siglas da Câmara.
+
+Depois de alterar a configuração, faça commit: o Netlify refaz o build sozinho.
+
+## Próximas etapas
+
+- Senado Federal (votações, orientações e notas taquigráficas).
+- Notas taquigráficas das comissões da Câmara na nuvem de palavras.
+- Modelo de previsão com pontos ideais e teste retroativo publicado.
+- Login com perfis de acesso e termômetro qualitativo da equipe.

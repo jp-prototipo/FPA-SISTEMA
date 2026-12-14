@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Radar Legislativo FPA</title>
+<meta name="description" content="Inteligência legislativa para a Frente Parlamentar da Agropecuária: votações, partidos, comissões, parlamentares e previsão de placar.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/app.css">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%231E7A46'/%3E%3Ctext x='16' y='22' font-family='Arial' font-weight='700' font-size='18' fill='white' text-anchor='middle'%3ER%3C/text%3E%3C/svg%3E">
+</head>
+<body>
+<a class="skip" href="#conteudo">Pular para o conteúdo</a>
+<div class="shell">
+  <nav class="nav" aria-label="Navegação principal">
+    <div class="brand">
+      <div class="logo num">R</div>
+      <div><div class="brand-name">Radar FPA</div><div class="brand-sub">Inteligência legislativa</div></div>
+      <button class="menu-btn" type="button" aria-label="Abrir menu" aria-expanded="false" id="menuBtn">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
+      </button>
+    </div>
+    <div class="nav-links" id="navLinks">
+      <a href="#/" data-route="">Painel</a>
+      <a href="#/previsao" data-route="previsao">Previsão de placar</a>
+      <a href="#/votacoes" data-route="votacoes">Votações do agro</a>
+      <a href="#/comissoes" data-route="comissoes">Comissões</a>
+      <a href="#/partidos" data-route="partidos">Partidos</a>
+      <a href="#/deputados" data-route="deputados">Deputados</a>
+      <a href="#/metodologia" data-route="metodologia">Metodologia</a>
+    </div>
+    <div class="nav-foot" id="navFoot">Câmara dos Deputados · dados abertos</div>
+  </nav>
+  <main id="conteudo" tabindex="-1">
+    <div id="banner"></div>
+    <div id="view"><div class="loading">Carregando dados…</div></div>
+  </main>
+</div>
+<script type="module" src="js/app.js"></script>
+</body>
+</html>

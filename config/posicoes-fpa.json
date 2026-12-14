@@ -1,0 +1,4 @@
+{
+  "_instrucoes": "Posição oficial da FPA por votação. A chave é o id da votação na Câmara (ex.: 2458742-139) e o valor é Sim ou Não. Use null para excluir uma votação do cálculo. Votações não listadas aqui usam a posição inferida: o voto da maioria dos membros da FPA.",
+  "posicoes": {}
+}

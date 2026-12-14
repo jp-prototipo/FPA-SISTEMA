@@ -1,0 +1,31 @@
+{
+  "anoInicial": 2023,
+  "frenteRegex": "agropecu",
+  "comissoes": ["CAPADR", "CMADS", "CCJC", "CFT", "CINDRE", "CPOVOS", "CVT", "CME"],
+  "temasCamaraAgro": ["Agricultura", "Pecuária", "Fundiária", "Meio Ambiente"],
+  "palavrasChaveAgro": [
+    "rural", "agropecu", "agrícol", "agricult", "agronegócio", "agroindústr", "produtor", "pecuári",
+    "defensivo", "agrotóx", "fundiári", "reforma agrária", "código florestal", "licenciamento ambiental",
+    "terra indígena", "terras indígenas", "marco temporal", "pesca", "aquicultura", "plano safra",
+    "crédito rural", "seguro rural", "biocombust", "etanol", "biodiesel", "cooperativ", "sanidade",
+    "fertilizante", "irriga", "florest", "desmatamento", "invasão de propriedade", "bioinsumo",
+    "carne", "leite", "cadastro ambiental", "agrário", "agrária", "semente", "cultivar"
+  ],
+  "taxonomia": {
+    "Crédito e endividamento": ["crédito rural", "plano safra", "renegocia", "dívida", "endividamento", "pronaf", "financiamento rural", "fundo constitucional"],
+    "Seguro rural": ["seguro rural", "subvenção ao prêmio", "proagro", "garantia-safra"],
+    "Ambiental e florestal": ["licenciamento", "código florestal", "florest", "desmatamento", "cadastro ambiental", "meio ambiente", "unidade de conservação", "carbono", "clima"],
+    "Fundiário e indígena": ["fundiári", "reforma agrária", "indígena", "marco temporal", "quilombol", "invasão", "usucapião", "regularização"],
+    "Defensivos e insumos": ["defensivo", "agrotóx", "pesticida", "fertilizante", "bioinsumo", "semente", "cultivar"],
+    "Sanidade e inspeção": ["sanidade", "sanitári", "inspeção", "vigilância agropecuária", "autocontrole", "febre aftosa"],
+    "Tributação": ["tribut", "imposto", "icms", "ibs", "cbs", "contribuição", "funrural", "isenção"],
+    "Logística e infraestrutura": ["ferrovia", "rodovia", "hidrovia", "porto", "armazenagem", "logística", "transporte"],
+    "Bioenergia": ["biocombust", "etanol", "biodiesel", "biometano", "combustível do futuro"],
+    "Trabalho rural": ["trabalho rural", "trabalhador rural", "safrista", "análogo à de escravo"],
+    "Pesca e aquicultura": ["pesca", "aquicultura", "pescador"],
+    "Pesquisa e inovação": ["embrapa", "pesquisa agropecuária", "inovação", "conectividade rural"]
+  },
+  "pesos": { "merito": 1, "destaque": 1, "procedimento": 0.5 },
+  "consensoMinimoFPA": 0.6,
+  "votosMinimosFPA": 10
+}
