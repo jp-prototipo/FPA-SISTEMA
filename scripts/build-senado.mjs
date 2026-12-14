@@ -6,7 +6,7 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { analisar } from './lib/analise.mjs';
+import { analisar, classificarTexto } from './lib/analise.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const OUT = path.join(ROOT, 'public', 'data');
@@ -160,8 +160,22 @@ const V = votacoes.map(x => {
   const pk = item.prop?.id; if (pk && painel?.props?.[pk]) item.posProp = posDe(painel.props[pk].pos);
   return item;
 });
+// autoria de matérias por senador (para a indicação de relatores)
+const autorias = new Map();
+await pool([...atuais.keys()], 4, async id => {
+  const j = await get(`/senador/${id}/autorias.json`);
+  const A = { n: 0, cats: {}, agro: {} };
+  for (const m of achar(j, o => o.EmentaMateria || o.Ementa || o.IdentificacaoMateria?.EmentaMateria)) {
+    const ano = Number(m.AnoMateria || m.IdentificacaoMateria?.AnoMateria || m.Ano || 0);
+    if (ano && ano < cfg.anoInicial) continue;
+    const { cats, agro } = classificarTexto(cfg, m.EmentaMateria || m.Ementa || m.IdentificacaoMateria?.EmentaMateria || '');
+    A.n++; for (const c of cats) A.cats[c] = (A.cats[c] || 0) + 1; for (const t of agro) A.agro[t] = (A.agro[t] || 0) + 1;
+  }
+  if (A.n) autorias.set(id, A);
+});
+log('autorias:', autorias.size, 'senadores com matérias');
 await analisar({
   casa: 'senado', prefixo: 'senado-', V, atuais, fpa, comissoes, cfg, OUT,
   metaExtra: { amostra: !!FIXTURES, legislatura: null, anos, fpa: fpa.size ? { titulo: 'Frente Parlamentar da Agropecuária (senadores)', fonte: fonteFPA, membros: fpa.size } : null },
-  fotoPadrao: id => `https://www.senado.leg.br/senadores/img/fotos-oficiais/senador${id}.jpg`
+  fotoPadrao: id => `https://www.senado.leg.br/senadores/img/fotos-oficiais/senador${id}.jpg`, autorias
 });

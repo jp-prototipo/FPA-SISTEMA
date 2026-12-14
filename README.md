@@ -1,6 +1,6 @@
 # Radar Legislativo FPA
 
-Site de inteligência legislativa para a Frente Parlamentar da Agropecuária. Cobre a Câmara dos Deputados e o Senado Federal (seletor no menu): votações do agro, partidos, comissões, perfil de cada parlamentar com foto, nuvem de palavras e fidelidade a cada orientação (Governo, Oposição, Maioria, Minoria, partido e FPA) no geral e por tema; radar de orientações por tema; e previsão de placar com um modelo que aprende o peso de cada orientação para cada parlamentar.
+Site de inteligência legislativa para a Frente Parlamentar da Agropecuária. Cobre a Câmara dos Deputados e o Senado Federal (seletor no menu): votações do agro, partidos, comissões, perfil de cada parlamentar com foto, nuvem de palavras e fidelidade a cada orientação (Governo, Oposição, Maioria, Minoria, partido e FPA) no geral e por tema; radar de orientações por tema; indicação de autores e relatores a partir da descrição de um projeto; e previsão de placar com um modelo que aprende o peso de cada orientação para cada parlamentar.
 
 Tudo vem dos dados abertos oficiais da Câmara. Não há banco de dados nem servidor: a cada deploy, o Netlify roda um script que baixa os dados, calcula os índices e publica arquivos JSON junto com o site.
 

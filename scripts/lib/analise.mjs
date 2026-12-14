@@ -21,6 +21,13 @@ export function oriPartido(o, partido) {
   return k ? o[k] : null;
 }
 const sig = z => 1 / (1 + Math.exp(-z));
+// classifica um texto (ementa) nas categorias e nos temas do agro
+export function classificarTexto(cfg, texto, temasOficiais = []) {
+  const t = norm(texto), tOf = temasOficiais.map(norm);
+  const cats = Object.entries(cfg.categorias).filter(([, c]) => (c.temas || []).some(x => tOf.includes(norm(x))) || (c.palavras || []).some(p => t.includes(norm(p)))).map(([k]) => k);
+  const agro = Object.entries(cfg.taxonomia).filter(([, ks]) => ks.some(k => t.includes(norm(k)))).map(([k]) => k);
+  return { cats, agro };
+}
 const pct = (a, b) => (b ? Math.round(100 * a / b) : null);
 
 // ---------- regressão logística com prior gaussiano (Newton) ----------
@@ -52,7 +59,7 @@ export function ajustar(X, y, w0, lambda, iters = 12) {
 const prever = (w, x) => { let z = 0; for (let k = 0; k < w.length; k++) z += w[k] * x[k]; return z; };
 
 // ---------- análise ----------
-export async function analisar({ casa, prefixo, V, atuais, fpa, comissoes, cfg, OUT, metaExtra = {}, fotoPadrao, propsExtras = [] }) {
+export async function analisar({ casa, prefixo, V, atuais, fpa, comissoes, cfg, OUT, metaExtra = {}, fotoPadrao, propsExtras = [], autorias = new Map() }) {
   const log = (...a) => console.log(`[${casa}]`, ...a);
   const M = cfg.modelo || { lambdaGlobal: 1, lambdaPartido: 20, lambdaIndividual: 8, kOffset: 8, fracaoTeste: 0.2 };
   const cats = Object.entries(cfg.categorias).map(([nome, c]) => ({ nome, temas: (c.temas || []).map(norm), pal: (c.palavras || []).map(norm) }));
@@ -225,7 +232,8 @@ export async function analisar({ casa, prefixo, V, atuais, fpa, comissoes, cfg, 
       n: Math.round(s.alN), alinh: pct(s.al, s.alN), gov: fontes.GOV?.[0] ?? null, govAgro: pct(s.ga, s.gaN), fid: fontes.PART?.[0] ?? null, fidAgro: pct(s.fa, s.faN),
       pres: pct(s.pres, s.presN), presGeral: presG, temas: s.temas, negociavel: negoc.has(id),
       fontes, fontesCat, w: (F.wI.get(id) || F.wP.get(a?.partido) || F.wG).map(r2),
-      off: Object.fromEntries(Object.entries(off).filter(([, z]) => Math.abs(z) >= 0.05).map(([c, z]) => [c, r2(z)]))
+      off: Object.fromEntries(Object.entries(off).filter(([, z]) => Math.abs(z) >= 0.05).map(([c, z]) => [c, r2(z)])),
+      autoria: autorias.get(id) || null
     };
   }).sort((a, b) => a.nome.localeCompare(b.nome, 'pt'));
 
@@ -282,6 +290,7 @@ export async function analisar({ casa, prefixo, V, atuais, fpa, comissoes, cfg, 
     casa, geradoEm: new Date().toISOString(), ...metaExtra,
     totais: { votacoes: V.length, nominais: V.length, agro: agro.length, comPosicao: agro.filter(v => v.pos).length, deputados: atuais.size },
     taxonomia: Object.keys(cfg.taxonomia), categorias: catsRadar.filter(c => c !== 'Todas' && contagemCats[c]), contagemCats,
+    lexico: { categorias: Object.fromEntries(Object.entries(cfg.categorias).map(([k, c]) => [k, k === 'Agro e abastecimento' ? [...new Set([...(c.palavras || []), ...cfg.palavrasChaveAgro])] : (c.palavras || [])])), agro: cfg.taxonomia },
     modelo: { variaveis: ['Intercepto', ...FONTES.map(k => FONTE_NOME[k])], qualidade, geral: F.wG.map(r2), oriGeral: oriModelo._geral }
   });
   await w('deputados.json', parlamentares);

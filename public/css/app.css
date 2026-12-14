@@ -8,6 +8,7 @@
   --con:#A8323E;--con-d:#86232F;--con-l:#F6DEE0;
   --ind:#8C8F7A;--ind-d:#55584A;--ind-l:#E8E9DF;
   --azul:#2F6FB0;--laranja:#C9772B;
+  --cab:#EFF1E7;--hover:#F4F6EE;--marca-claro:#B9D2C4;--aba:#C6DACE;
   --display:'Bricolage Grotesque',system-ui,sans-serif;--texto:'IBM Plex Sans',system-ui,sans-serif;
 }
 *{box-sizing:border-box}
@@ -25,7 +26,7 @@ a{color:var(--mata3);text-underline-offset:2px}a:hover{color:var(--mata)}
 .topo-in{max-width:1380px;margin:0 auto;padding:14px 28px 6px;display:flex;align-items:center;gap:18px;flex-wrap:wrap}
 .marca{display:flex;align-items:center;gap:12px;color:#fff;text-decoration:none;margin-right:auto}
 .marca b{display:block;font-family:var(--display);font-size:22px;font-weight:700;letter-spacing:-.3px;line-height:1.05}
-.marca small{display:block;color:#B9D2C4;font-size:12.5px}
+.marca small{display:block;color:var(--marca-claro);font-size:12.5px}
 .marca:hover{color:#fff}
 .casa-sw{display:flex;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.14);border-radius:999px;padding:3px}
 .casa-sw button{min-height:38px;padding:0 18px;border:0;border-radius:999px;background:transparent;color:#DCE9E1;font:600 14px var(--texto);cursor:pointer}
@@ -34,7 +35,7 @@ a{color:var(--mata3);text-underline-offset:2px}a:hover{color:var(--mata)}
 .sessao-btn.logado{border-color:var(--trigo);color:var(--trigo)}
 .abas{max-width:1380px;margin:0 auto;padding:0 20px;display:flex;gap:2px;overflow-x:auto;scrollbar-width:none}
 .abas::-webkit-scrollbar{display:none}
-.abas a{flex:none;padding:12px 12px 13px;color:#C6DACE;text-decoration:none;font-weight:500;font-size:14px;border-bottom:3px solid transparent}
+.abas a{flex:none;padding:12px 12px 13px;color:var(--aba);text-decoration:none;font-weight:500;font-size:14px;border-bottom:3px solid transparent}
 .abas a:hover{color:#fff}
 .abas a.on{color:#fff;border-bottom-color:var(--trigo)}
 
@@ -67,11 +68,11 @@ h3{margin:0;font-size:15.5px;font-weight:600}
 
 /* tabelas */
 table.t{width:100%;border-collapse:separate;border-spacing:0;font-size:14px}
-.t th{text-align:left;font-size:12.5px;color:var(--tinta2);font-weight:600;padding:9px 12px;background:#EFF1E7;border-bottom:1px solid var(--linha);white-space:nowrap}
+.t th{text-align:left;font-size:12.5px;color:var(--tinta2);font-weight:600;padding:9px 12px;background:var(--cab);border-bottom:1px solid var(--linha);white-space:nowrap}
 .t th.sortable{cursor:pointer;user-select:none}.t th.sortable:hover{color:var(--tinta)}
 .t td{padding:11px 12px;border-bottom:1px solid var(--linha2);vertical-align:middle;font-variant-numeric:tabular-nums}
 .t tbody tr:last-child td{border-bottom:0}
-.t tbody tr.click{cursor:pointer}.t tbody tr.click:hover td{background:#F4F6EE}
+.t tbody tr.click{cursor:pointer}.t tbody tr.click:hover td{background:var(--hover)}
 .t .r{text-align:right}
 
 /* marcadores de posição */
@@ -187,3 +188,8 @@ dialog .acoes{display:flex;justify-content:flex-end;gap:10px}
 }
 @media print{.topo,#banner,.btn,.filters{display:none!important}main{padding:0}.card,.pnl{break-inside:avoid}}
 .eyebrow{font-size:13.5px;color:var(--tinta2);margin-bottom:4px}
+
+/* Senado: azul institucional; Câmara: verde */
+body[data-casa=senado]{--mata:#0F2E57;--mata2:#173D6E;--mata3:#2A5A94;--palha:#EEF1F5;--papel:#FBFCFD;--linha:#D3DAE3;--linha2:#E3E8EE;--tinta:#16202C;--tinta2:#4A5666;--tinta3:#6B7686;--cab:#E9EEF4;--hover:#F2F5F9;--marca-claro:#B7C8DD;--aba:#C3D2E4}
+body[data-casa=senado] .cloud{background:#F1F4F8}
+.casa-tag{font-size:12px;font-weight:600;padding:2px 8px;border-radius:999px;background:rgba(255,255,255,.12);color:#fff;margin-left:6px}

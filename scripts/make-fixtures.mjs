@@ -82,6 +82,14 @@ for (const e of evs) {
   for (const it of itens) await put(`${API}/proposicoes/${it.proposicao_.id}/relacionadas`, rnd() < .6 ? [{ id: it.proposicao_.id + 900000, siglaTipo: 'DTQ', numero: 1, ano: 2026, ementa: 'Destaque de bancada para votação em separado do art. 3º' }] : []);
 }
 
+{ // autoria fictícia
+  const ano = new Date().getFullYear(), temasF = ['Agricultura, Pecuária, Pesca e Extrativismo', 'Saúde', 'Economia', 'Meio Ambiente e Desenvolvimento Sustentável', 'Educação', 'Segurança Pública'];
+  const te = [], au = [];
+  for (let i = 0; i < 400; i++) { const id = 500000 + i, tema = rnd() < .45 ? temasF[0] : pick(temasF); te.push({ uriProposicao: `https://dadosabertos.camara.leg.br/api/v2/proposicoes/${id}`, siglaTipo: 'PL', numero: i, ano, codTema: 1, tema }); const autor = tema === temasF[0] ? deps.filter(d => d.al > .6)[Math.floor(rnd() * 150)] : pick(deps); if (autor) au.push({ idProposicao: id, idDeputadoAutor: autor.id, nomeAutor: autor.nome }); }
+  for (const x of listaAgro.slice(0, 40)) { te.push({ uriProposicao: `https://dadosabertos.camara.leg.br/api/v2/proposicoes/${x.id}`, siglaTipo: x.siglaTipo, numero: x.numero, ano, codTema: 62, tema: temasF[0] }); const autor = deps.filter(d => d.al > .7)[Math.floor(rnd() * 100)]; if (autor) au.push({ idProposicao: x.id, idDeputadoAutor: autor.id }); }
+  await put(`https://dadosabertos.camara.leg.br/arquivos/proposicoesTemas/json/proposicoesTemas-${ano}.json`, te);
+  await put(`https://dadosabertos.camara.leg.br/arquivos/proposicoesAutores/json/proposicoesAutores-${ano}.json`, au);
+}
 const coms = [['CAPADR', 'Comissão de Agricultura, Pecuária, Abastecimento e Desenvolvimento Rural', 51], ['CMADS', 'Comissão de Meio Ambiente e Desenvolvimento Sustentável', 27], ['CCJC', 'Comissão de Constituição e Justiça e de Cidadania', 66], ['CFT', 'Comissão de Finanças e Tributação', 41]];
 let oid = 5000;
 for (const [sigla, nome, n] of coms) {
@@ -127,4 +135,5 @@ for (let ano = 2023; ano <= anoAtual; ano++) {
   const amanha = new Date(Date.now() + 2 * 864e5).toISOString().slice(0, 10);
   await putS(`/plenario/agenda/mes/${m}.json`, { AgendaPlenario: { Sessoes: { Sessao: [{ CodigoSessao: '551', DataSessao: amanha, HoraInicioSessao: '14:00', DescricaoTipoSessao: 'Sessão Deliberativa Ordinária', Materias: { Materia: [0, 1, 2].map(i => ({ IdentificacaoMateria: { CodigoMateria: String(800 + i), SiglaSubtipoMateria: 'PL', NumeroMateria: String(120 + i), AnoMateria: '2026' }, EmentaMateria: ementasAgro[i] })) } }] } } });
 }
+for (const x of sen) await putS(`/senador/${x.id}/autorias.json`, { MateriasAutoriaParlamentar: { Parlamentar: { Autorias: { Autoria: Array.from({ length: 2 + Math.floor(rnd() * 6) }, () => ({ Materia: { IdentificacaoMateria: { AnoMateria: '2025' }, EmentaMateria: rnd() < x.al ? pick(ementasAgro) : pick(ementasOutras) } })) } } } });
 console.log('fixtures do Senado criadas');

@@ -39,30 +39,59 @@ ${q}${pts}
 }
 
 // ---------- nuvem de palavras ----------
-const STOP = new Set(`a o as os um uma uns umas de da do das dos em na no nas nos por pela pelo pelas pelos para pra com sem sob sobre entre ate até e ou mas nem que se nao não sim ja já mais menos muito muita muitos muitas pouco tambem também como quando onde porque pois entao então isso isto aquilo esse essa esses essas este esta estes estas aquele aquela aqueles aquelas ele ela eles elas eu voce você voces vocês nos nós me te lhe lhes meu minha meus minhas seu sua seus suas nosso nossa nossos nossas dele dela deles delas ser sao são foi foram era eram sera será seria estar esta está estao estão estava estou estamos ter tem têm tinha temos tenho tiver havia ha há haver fazer faz feito fez vai vamos vou ir pode podem poder deve devem dever quero quer querem dizer disse diz todo toda todos todas cada outro outra outros outras mesmo mesma qual quais quem cujo aqui ali la lá hoje agora ainda sempre nunca apenas so só bem mal assim tao tão tanto tanta grande grandes ano anos dia dias vez vezes forma parte coisa coisas gente aqueles depois antes durante desde contra senhor senhora senhores senhoras sr sra srs exa exas excelência excelencia presidente presidenta deputado deputada deputados deputadas colega colegas parlamentar parlamentares orador oradora obrigado obrigada palavra minutos tempo ordem pela favor casa plenário plenario sessão sessao reunião reuniao comissão comissao requerimento votação votacao votar voto matéria materia projeto projetos lei texto relator relatora relatoria art artigo inciso item fala falar discurso pronunciamento brasil brasileiro brasileira brasileiros país pais governo estado federal nacional porque então aí né tá vamos aqui hoje sendo fazendo muito importante questão questoes questões momento possa possamos queremos estamos estão todos nossa nosso sras srs boa dia tarde noite`.split(/\s+/));
+const semAcento = s => s.normalize('NFD').replace(/[̀-ͯ]/g, '');
+const STOP = new Set(semAcento(`a o as os um uma uns umas de da do das dos dum duma em na no nas nos num numa por pela pelo pelas pelos para pra pras pro pros com sem sob sobre entre ate até após apos perante desde contra conforme segundo durante mediante
+e ou mas nem que se porque pois porém porem contudo todavia entretanto portanto logo como quando onde enquanto embora caso quanto quanta quantos quantas
+não nao sim já ja ainda também tambem só so apenas mesmo mesma mesmos mesmas muito muita muitos muitas pouco pouca poucos poucas mais menos tão tao tanto tanta tantos tantas bem mal assim aqui ali lá la aí ai cá ca hoje ontem amanhã amanha agora sempre nunca jamais talvez quase depois antes logo cedo tarde
+isso isto aquilo esse essa esses essas este esta estes estas aquele aquela aqueles aquelas ele ela eles elas eu tu você voce vocês voces nós nos vós me te lhe lhes meu minha meus minhas teu tua seu sua seus suas nosso nossa nossos nossas dele dela deles delas cujo cuja qual quais quem algo alguém alguem ninguém ninguem nada tudo todo toda todos todas cada outro outra outros outras algum alguma alguns algumas nenhum nenhuma qualquer quaisquer vários varios várias varias próprio propria próprios próprias
+ser sou é e era eram foi foram fosse fossem será sera serão serao seria seriam sendo sido está esta estão estao estava estavam estive esteve estivemos estiveram estou estamos estar estiver estivesse ter tenho tem têm temos tinha tinham tive teve tivemos tiveram terá tera terão teria tiver tivesse havia haver há houve houver haja fazer faz fazem fazemos fez fizemos fizeram feito feita feitos feitas fazendo farei fará fara ir vai vão vao vamos vou ia iam fui foi indo poder pode podem podemos pude pôde podia poderia possa possam possamos dever deve devem devemos devia deveria precisa precisam precisamos precisar querer quer querem queremos quero queria dizer diz dizem disse dizendo dito falar fala falam falou falando falei ver vê vemos vimos visto ficar fica ficam ficou dar dá dão deu dado dada dar saber sabe sabemos sei acho acha acredito entendo entendemos colocar coloca colocou chegar chega chegou passar passa passou levar leva levou trazer traz trouxe deixar deixa deixou começar continuar tratar trata tratando lembrar lembro pedir peço peco agradecer agradeço agradeco cumprimentar cumprimento registrar registro gostaria queria
+senhor senhora senhores senhoras sr sra srs sras exa exas excelência excelencia excelentíssimo excelentissimo vossa nobre nobres caro cara caros caras colega colegas companheiro companheira companheiros amigo amiga amigos amigas
+presidente presidenta vice deputado deputada deputados deputadas senador senadora senadores senadoras parlamentar parlamentares líder lider liderança lideranca bancada bancadas partido partidos orador oradora relator relatora relatores relatoria autor autora ministro ministra ministros governo governos oposição oposicao maioria minoria
+casa câmara camara senado plenário plenario sessão sessao sessões sessoes reunião reuniao reuniões comissão comissao comissões comissoes mesa tribuna microfone tempo minuto minutos segundos palavra palavras ordem pauta item itens votação votacao votações votacoes votar voto votos votamos votaram aprovar aprovado aprovada aprovação aprovacao requerimento requerimentos destaque destaques emenda emendas matéria materia matérias projeto projetos proposta propostas proposição proposicao texto parecer artigo art inciso parágrafo paragrafo alínea lei leis pec medida provisória
+brasil brasileiro brasileira brasileiros brasileiras país pais países nacional federal estado estados união uniao município municipio municípios república republica povo população populacao sociedade cidadão cidadãos gente pessoa pessoas
+ano anos dia dias mês meses semana semanas vez vezes hora horas momento momentos forma formas parte partes lado lados coisa coisas questão questao questões questoes situação situacao caso casos ponto pontos sentido fato fatos exemplo maneira modo tipo tipos nível nivel número numero maior maiores menor melhor melhores pior primeiro primeira segundo segunda último ultima novo nova novos novas importante importantes necessário necessaria possível possivel claro clara certo certa verdade realmente exatamente justamente simplesmente inclusive principalmente especialmente totalmente absolutamente obrigado obrigada boa bom bons boas tarde noite manhã manha abraço abraco parabéns parabens favor`).split(/\s+/));
+const VERBAL = /(ando|endo|indo|aram|eram|iram|avam|iam|amos|emos|imos|ara|era|ira|aria|eria|iria|ariam|eriam|ou|ei|aste|este|ado|ados|ida|idas|ido|idos|amente|mente)$/;
 
-export function contarPalavras(textos) {
-  const freq = new Map(), big = new Map();
+// textos: lista de falas; opções: excluir (Set de nomes), lexico {categorias:{nome:[...]}, agro:{nome:[...]}}, soTemas
+export function contarPalavras(textos, { excluir = new Set(), lexico = null, soTemas = false } = {}) {
+  const chaves = [];
+  if (lexico) for (const [grupo, obj] of [['agro', lexico.agro || {}], ['cat', lexico.categorias || {}]]) for (const [tema, ks] of Object.entries(obj)) for (const k of ks) chaves.push([semAcento(k.toLowerCase()), tema, grupo]);
+  const temaDe = w => { const n = semAcento(w); const hit = chaves.find(([k]) => (k.includes(' ') ? n === k || n.startsWith(k) : n.startsWith(k))); return hit ? hit[1] : null; };
+  const freq = new Map(), big = new Map(), docs = new Map(), temasCont = {};
   for (const t of textos) {
-    const toks = (String(t).toLowerCase().match(/[a-zà-öø-ÿ]+/g) || []).filter(w => w.length >= 4 && !STOP.has(w));
+    const baixo = String(t).toLowerCase(), sa = semAcento(baixo);
+    for (const [k, tema] of chaves) if (sa.includes(k)) temasCont[tema] = (temasCont[tema] || 0) + 1;
+    const toks = (baixo.match(/[a-zà-öø-ÿ]+/g) || []).filter(w => w.length >= 4 && !STOP.has(semAcento(w)) && !excluir.has(semAcento(w)));
+    const vistos = new Set();
     toks.forEach((w, i) => {
-      freq.set(w, (freq.get(w) || 0) + 1);
-      if (i > 0) { const b = toks[i - 1] + ' ' + w; big.set(b, (big.get(b) || 0) + 1); }
+      freq.set(w, (freq.get(w) || 0) + 1); vistos.add(w);
+      if (i > 0) { const b = toks[i - 1] + ' ' + w; big.set(b, (big.get(b) || 0) + 1); vistos.add(b); }
     });
+    for (const w of vistos) docs.set(w, (docs.get(w) || 0) + 1);
   }
-  const termos = [...big].filter(([, c]) => c >= 3).map(([b, c]) => [b, c * 1.6]);
-  for (const [b] of termos) for (const w of b.split(' ')) freq.set(w, Math.max(0, (freq.get(w) || 0) - (big.get(b) || 0) * 0.6));
-  return [...freq, ...termos].filter(([, c]) => c >= 2).sort((a, b) => b[1] - a[1]).slice(0, 60);
+  const minDocs = Math.min(3, Math.max(1, Math.ceil(textos.length / 25)));
+  const termos = [];
+  const minBig = textos.length < 30 ? 2 : 3;
+  for (const [b, c] of big) { if (c < minBig || (docs.get(b) || 0) < minDocs) continue; const tema = temaDe(b) || temaDe(b.split(' ')[0]) || temaDe(b.split(' ')[1]); if (soTemas && !tema) continue; termos.push([b, c * (tema ? 2.4 : 1.5), tema]); }
+  const usados = new Set(termos.flatMap(([b]) => b.split(' ')));
+  for (const [w, c] of freq) {
+    if ((docs.get(w) || 0) < minDocs) continue;
+    const tema = temaDe(w);
+    if (!tema && (soTemas || VERBAL.test(semAcento(w)) || w.length < 6)) continue;
+    termos.push([w, (usados.has(w) ? c * 0.5 : c) * (tema ? 1.8 : 1), tema]);
+  }
+  const top = termos.filter(([, c]) => c >= 2).sort((a, b) => b[1] - a[1]).slice(0, 55);
+  return { termos: top, temas: Object.entries(temasCont).sort((a, b) => b[1] - a[1]) };
 }
 
 export function nuvem(termos, selecionado) {
-  if (!termos.length) return '<div class="empty">Sem falas suficientes para montar a nuvem.</div>';
+  if (!termos.length) return '<div class="empty">Sem falas suficientes sobre temas acompanhados para montar a nuvem.</div>';
   const max = termos[0][1], min = termos[termos.length - 1][1];
-  const cores = ['#145C34', '#1E7A46', '#3F4A44', '#2E6B52', '#13201A'];
   const embaralhado = [...termos].sort((a, b) => (a[0].length * 7 + a[0].charCodeAt(0)) % 11 - (b[0].length * 7 + b[0].charCodeAt(0)) % 11);
-  return embaralhado.map(([t, c], i) => {
+  return embaralhado.map(([t, c, tema]) => {
     const f = max === min ? 1 : (Math.sqrt(c) - Math.sqrt(min)) / (Math.sqrt(max) - Math.sqrt(min));
     const sel = t === selecionado;
-    return `<button type="button" data-termo="${esc(t)}" style="font-size:${(13 + f * 30).toFixed(0)}px;font-weight:${f > .45 ? 700 : 500};color:${sel ? '#B45309' : cores[i % 5]};${sel ? 'text-decoration:underline' : ''}">${esc(t)}</button>`;
+    const cor = sel ? '#B7791F' : tema ? 'var(--mata)' : '#6E7A72';
+    return `<button type="button" data-termo="${esc(t)}" data-tip="${esc(t)}${tema ? ' · ' + esc(tema) : ''}" style="font-size:${(13 + f * 30).toFixed(0)}px;font-weight:${tema || f > .45 ? 700 : 500};color:${cor};${sel ? 'text-decoration:underline' : ''}">${esc(t)}</button>`;
   }).join('');
 }

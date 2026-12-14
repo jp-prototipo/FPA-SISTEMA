@@ -8,7 +8,7 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { analisar } from './lib/analise.mjs';
+import { analisar, classificarTexto } from './lib/analise.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const OUT = path.join(ROOT, 'public', 'data');
@@ -215,6 +215,29 @@ for (const cod of codsAgro) {
 }
 log('proposições do agro desde', cfg.anoInicial + ':', propsExtras.length);
 
+// ---------- 4d. autoria de proposições (para a indicação de relatores) ----------
+const ementaAgro = new Map(propsExtras.map(x => [String(x.id), x.ementa]));
+const autorias = new Map();
+for (const ano of anos) {
+  const [au, te] = await Promise.all(['proposicoesAutores', 'proposicoesTemas'].map(n => getJson(`${ARQ}/${n}/json/${n}-${ano}.json`, { optional: true })));
+  const temasDe = new Map();
+  for (const x of te?.dados || []) {
+    if (!['PL', 'PLP', 'PEC', 'PDL', 'MPV', 'PLV'].includes(x.siglaTipo)) continue;
+    const id = String(g(x, 'uriProposicao') || '').split('/').pop(); if (!id) continue;
+    (temasDe.get(id) || temasDe.set(id, []).get(id)).push(x.tema);
+  }
+  for (const x of au?.dados || []) {
+    const id = String(g(x, 'idProposicao') || String(g(x, 'uriProposicao') || '').split('/').pop());
+    const dep = Number(g(x, 'idDeputadoAutor') || String(g(x, 'uriAutor') || '').split('/').pop());
+    if (!dep || !temasDe.has(id)) continue;
+    const { cats, agro } = classificarTexto(cfg, ementaAgro.get(id) || '', temasDe.get(id));
+    const A = autorias.get(dep) || { n: 0, cats: {}, agro: {} };
+    A.n++; for (const c of cats) A.cats[c] = (A.cats[c] || 0) + 1; for (const t of agro) A.agro[t] = (A.agro[t] || 0) + 1;
+    autorias.set(dep, A);
+  }
+}
+log('autorias:', autorias.size, 'deputados com proposições');
+
 // ---------- 5. normalização de todas as votações nominais ----------
 const V = [];
 for (const [id, lista] of votos) {
@@ -238,5 +261,5 @@ for (const [id, lista] of votos) {
 await analisar({
   casa: 'camara', prefixo: '', V, atuais: deputadosAtuais, fpa: membrosFPA, comissoes, cfg, OUT,
   metaExtra: { amostra: !!FIXTURES, legislatura, anos, fpa },
-  fotoPadrao: id => `https://www.camara.leg.br/internet/deputado/bandep/${id}.jpg`, propsExtras
+  fotoPadrao: id => `https://www.camara.leg.br/internet/deputado/bandep/${id}.jpg`, propsExtras, autorias
 });
