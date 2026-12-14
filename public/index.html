@@ -3,43 +3,55 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Radar Legislativo FPA</title>
-<meta name="description" content="Inteligência legislativa para a Frente Parlamentar da Agropecuária: votações, partidos, comissões, parlamentares e previsão de placar.">
+<title>Radar FPA</title>
+<meta name="description" content="Radar legislativo da Frente Parlamentar da Agropecuária: pauta, proposições, votações, orientações e previsão de placar na Câmara e no Senado.">
+<meta name="theme-color" content="#0F3B2E">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400;12..96,500;12..96,600;12..96,700;12..96,800&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="css/app.css">
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%231E7A46'/%3E%3Ctext x='16' y='22' font-family='Arial' font-weight='700' font-size='18' fill='white' text-anchor='middle'%3ER%3C/text%3E%3C/svg%3E">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%230F3B2E'/%3E%3Cpath d='M6 24a10 10 0 0 1 20 0' fill='none' stroke='%23E3B23C' stroke-width='3'/%3E%3Cpath d='M11 24a5 5 0 0 1 10 0' fill='none' stroke='%23fff' stroke-width='3'/%3E%3C/svg%3E">
 </head>
 <body>
 <a class="skip" href="#conteudo">Pular para o conteúdo</a>
-<div class="shell">
-  <nav class="nav" aria-label="Navegação principal">
-    <div class="brand">
-      <div class="logo num">R</div>
-      <div><div class="brand-name">Radar FPA</div><div class="brand-sub">Inteligência legislativa</div></div>
-      <button class="menu-btn" type="button" aria-label="Abrir menu" aria-expanded="false" id="menuBtn">
-        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
-      </button>
-    </div>
+<header class="topo">
+  <div class="topo-in">
+    <a class="marca" href="#/" aria-label="Radar FPA, página inicial">
+      <svg width="40" height="40" viewBox="0 0 40 40" aria-hidden="true"><path d="M5 31a15 15 0 0 1 30 0" fill="none" stroke="#E3B23C" stroke-width="3.2" stroke-linecap="round"/><path d="M11.5 31a8.5 8.5 0 0 1 17 0" fill="none" stroke="#fff" stroke-width="3.2" stroke-linecap="round"/><circle cx="20" cy="31" r="2.6" fill="#fff"/><path d="M20 31 31 15" stroke="#E3B23C" stroke-width="2" stroke-linecap="round"/></svg>
+      <span><b>Radar FPA</b><small>Frente Parlamentar da Agropecuária</small></span>
+    </a>
     <div class="casa-sw" role="group" aria-label="Casa legislativa"><button type="button" data-casa="camara">Câmara</button><button type="button" data-casa="senado">Senado</button></div>
-    <div class="nav-links" id="navLinks">
-      <a href="#/" data-route="">Painel</a>
-      <a href="#/previsao" data-route="previsao">Previsão de placar</a>
-      <a href="#/orientacoes" data-route="orientacoes">Orientações por tema</a>
-      <a href="#/votacoes" data-route="votacoes">Votações do agro</a>
-      <a href="#/comissoes" data-route="comissoes">Comissões</a>
-      <a href="#/partidos" data-route="partidos">Partidos</a>
-      <a href="#/deputados" data-route="deputados">Deputados</a>
-      <a href="#/metodologia" data-route="metodologia">Metodologia</a>
-    </div>
-    <div class="nav-foot" id="navFoot">Câmara dos Deputados · dados abertos</div>
+    <button class="sessao-btn" type="button" id="btnLogin">Entrar para editar</button>
+  </div>
+  <nav class="abas" aria-label="Seções" id="navLinks">
+    <a href="#/" data-route="">Painel</a>
+    <a href="#/pauta" data-route="pauta">Pauta</a>
+    <a href="#/proposicoes" data-route="proposicoes">Proposições</a>
+    <a href="#/previsao" data-route="previsao">Previsão</a>
+    <a href="#/orientacoes" data-route="orientacoes">Orientações por tema</a>
+    <a href="#/votacoes" data-route="votacoes">Votações</a>
+    <a href="#/deputados" data-route="deputados">Deputados</a>
+    <a href="#/comissoes" data-route="comissoes">Comissões</a>
+    <a href="#/partidos" data-route="partidos">Partidos</a>
+    <a href="#/metodologia" data-route="metodologia">Metodologia</a>
   </nav>
-  <main id="conteudo" tabindex="-1">
-    <div id="banner"></div>
-    <div id="view"><div class="loading">Carregando dados…</div></div>
-  </main>
-</div>
+</header>
+<main id="conteudo" tabindex="-1">
+  <div id="banner"></div>
+  <div id="view"><div class="loading">Carregando dados…</div></div>
+  <footer class="rodape" id="navFoot"></footer>
+</main>
+<div id="tip" role="tooltip" hidden></div>
+<dialog id="dlgLogin">
+  <form method="dialog" id="fLogin">
+    <h2>Entrar para editar posições</h2>
+    <p class="sub">A senha é definida pela equipe técnica no Netlify. Seu nome fica registrado em cada alteração.</p>
+    <label class="field">Seu nome<input type="text" id="lgNome" autocomplete="name" required></label>
+    <label class="field">Senha<input type="password" id="lgSenha" autocomplete="current-password" required></label>
+    <p class="erro" id="lgErro" hidden></p>
+    <div class="acoes"><button class="btn" value="cancel" formnovalidate>Cancelar</button><button class="btn pri" id="lgOk" value="ok">Entrar</button></div>
+  </form>
+</dialog>
 <script type="module" src="js/app.js"></script>
 </body>
 </html>

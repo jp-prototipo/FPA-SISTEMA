@@ -52,7 +52,7 @@ export function ajustar(X, y, w0, lambda, iters = 12) {
 const prever = (w, x) => { let z = 0; for (let k = 0; k < w.length; k++) z += w[k] * x[k]; return z; };
 
 // ---------- análise ----------
-export async function analisar({ casa, prefixo, V, atuais, fpa, comissoes, cfg, OUT, metaExtra = {}, fotoPadrao }) {
+export async function analisar({ casa, prefixo, V, atuais, fpa, comissoes, cfg, OUT, metaExtra = {}, fotoPadrao, propsExtras = [] }) {
   const log = (...a) => console.log(`[${casa}]`, ...a);
   const M = cfg.modelo || { lambdaGlobal: 1, lambdaPartido: 20, lambdaIndividual: 8, kOffset: 8, fracaoTeste: 0.2 };
   const cats = Object.entries(cfg.categorias).map(([nome, c]) => ({ nome, temas: (c.temas || []).map(norm), pal: (c.palavras || []).map(norm) }));
@@ -78,7 +78,9 @@ export async function analisar({ casa, prefixo, V, atuais, fpa, comissoes, cfg, 
     // posição FPA (só votações do agro)
     let s = 0, n = 0; for (const x of v.lista) { if (!fpa.has(x.dep)) continue; const c = asNS(x.c); if (c === 'S') s++; else if (c === 'N') n++; }
     v.fpaSim = s; v.fpaNao = n; v.pos = null;
-    if (v.posManual !== undefined) { v.pos = v.posManual; v.posFonte = 'manual'; }
+    const porProp = v.posProp !== undefined && (v.tipo === 'merito' || /urgencia/.test(v.texto));
+    if (v.posManual !== undefined) { v.pos = v.posManual; v.posFonte = v.posManualFonte || 'manual'; }
+    else if (porProp) { v.pos = v.posProp; v.posFonte = 'painel FPA'; }
     else if (!v.agro) v.posFonte = 'fora do agro';
     else if (s + n >= minFPA && Math.max(s, n) / (s + n) >= cfg.consensoMinimoFPA) { v.pos = s >= n ? 'S' : 'N'; v.posFonte = 'inferida'; }
     else if (v.posExterna && v.tipo === 'merito') { v.pos = v.posExterna; v.posFonte = 'Câmara'; }
@@ -288,5 +290,19 @@ export async function analisar({ casa, prefixo, V, atuais, fpa, comissoes, cfg, 
   await w('votos.json', { deputados: idx, votos: votosOut });
   await w('comissoes.json', comissoes);
   await w('orientacoes.json', radar);
+  // proposições acompanhadas: as das votações do agro + lista extra (temas do agro na Câmara)
+  const props = new Map();
+  const classificar = texto => { const t = norm(texto); return { temas: taxo.filter(([, ks]) => ks.some(k => t.includes(k))).map(([x]) => x), cats: cats.filter(c => c.pal.some(p => t.includes(p))).map(c => c.nome) }; };
+  for (const x of propsExtras) if (x.id && !props.has(String(x.id))) props.set(String(x.id), { id: String(x.id), rotulo: x.rotulo, ementa: x.ementa || '', ano: x.ano || null, ...classificar(x.ementa), votacoes: 0, ultima: null });
+  for (const v of agro) {
+    if (!v.prop?.id) continue;
+    const k = String(v.prop.id), o = props.get(k) || { id: k, rotulo: v.prop.rotulo, ementa: v.prop.ementa || '', ano: null, temas: v.temas, cats: v.cats, votacoes: 0, ultima: null };
+    o.votacoes++; if (!o.ultima || v.data >= o.ultima.data) o.ultima = { id: v.id, data: v.data, pos: v.pos, fpaVenceu: v.fpaVenceu, placar: v.placar, tipo: v.tipo };
+    if (!o.temas?.length) o.temas = v.temas; props.set(k, o);
+  }
+  await w('proposicoes.json', [...props.values()].sort((a, b) => ((b.ultima?.data || '') + b.id).localeCompare((a.ultima?.data || '') + a.id)));
+  // série mensal de vitórias e derrotas (painel)
+  const meses = {}; for (const v of agro) if (v.fpaVenceu != null) { const m = v.data.slice(0, 7); const o = meses[m] ||= { v: 0, d: 0 }; v.fpaVenceu ? o.v++ : o.d++; }
+  await w('serie.json', Object.entries(meses).sort().map(([mes, o]) => ({ mes, ...o })));
   log('pronto');
 }

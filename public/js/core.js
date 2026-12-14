@@ -26,12 +26,12 @@ export const TERMOS = {
 };
 export async function loadAll(casa = 'camara') {
   const pre = casa === 'senado' ? 'senado-' : '';
-  const [meta, deputados, partidos, votacoes, votos, comissoes, orientacoes] = await Promise.all(['meta', 'deputados', 'partidos', 'votacoes', 'votos', 'comissoes', 'orientacoes'].map(n => load(pre + n).catch(() => null)));
+  const [meta, deputados, partidos, votacoes, votos, comissoes, orientacoes, proposicoes, pauta, serie] = await Promise.all(['meta', 'deputados', 'partidos', 'votacoes', 'votos', 'comissoes', 'orientacoes', 'proposicoes', 'pauta', 'serie'].map(n => load(pre + n).catch(() => null)));
   if (!meta || !deputados) throw new Error('dados da casa indisponíveis');
   const depById = new Map(deputados.map(d => [d.id, d]));
   const idx = new Map(votos.deputados.map((id, i) => [id, i]));
   const votoDe = (votId, depId) => { const s = votos.votos[votId]; const i = idx.get(depId); return s && i != null ? s[i] : '-'; };
-  return { casa, T: TERMOS[casa], meta, deputados, partidos: partidos || [], votacoes: votacoes || [], votos: votos || { deputados: [], votos: {} }, comissoes: comissoes || [], orientacoes, partidoBySigla: new Map((partidos || []).map(p => [p.sigla, p])), depById, votoDe, emExercicio: deputados.filter(d => d.exercicio) };
+  return { casa, T: TERMOS[casa], meta, deputados, partidos: partidos || [], votacoes: votacoes || [], votos: votos || { deputados: [], votos: {} }, comissoes: comissoes || [], orientacoes, proposicoes: proposicoes || [], pauta: pauta || [], serie: serie || [], partidoBySigla: new Map((partidos || []).map(p => [p.sigla, p])), depById, votoDe, emExercicio: deputados.filter(d => d.exercicio) };
 }
 
 // APIs oficiais: no Netlify passam pelo proxy /api/camara e /api/senado (sem problema de CORS); fora dele vão direto.

@@ -44,6 +44,17 @@ npm run build
 
 Depois arraste a pasta `public` para **app.netlify.com/drop**. A nuvem de palavras precisa do proxy do `netlify.toml`; neste modo ela tenta acessar a API da Câmara direto pelo navegador.
 
+## Edição de posições pela equipe (Pauta e Proposições)
+
+As abas **Pauta** e **Proposições** permitem marcar a posição da FPA (favorável, contrária ou indiferente) em cada proposição, o voto da FPA em cada destaque e cadastrar sessões. As alterações ficam guardadas no próprio Netlify (Netlify Blobs), valem para todos os usuários e entram no cálculo dos índices na próxima atualização.
+
+Para liberar a edição, no Netlify vá em **Site configuration → Environment variables** e crie:
+
+- `ADMIN_SENHA`: a senha que a equipe vai usar para editar (obrigatória).
+- `BUILD_HOOK_URL`: a URL do build hook (opcional). Com ela, o botão **Recalcular índices agora** funciona.
+
+Depois de criar as variáveis, faça um novo deploy (**Deploys → Trigger deploy**). Quem só consulta o site não precisa de senha.
+
 ## Rodar no computador
 
 ```
@@ -68,4 +79,4 @@ Depois de alterar a configuração, faça commit: o Netlify refaz o build sozinh
 
 - Notas taquigráficas das comissões da Câmara na nuvem de palavras.
 - Classificação de temas com modelo de linguagem (opcional, com chave de API).
-- Login com perfis de acesso e termômetro qualitativo da equipe.
+- Perfis de acesso individuais e termômetro qualitativo da equipe.

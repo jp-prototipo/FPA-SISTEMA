@@ -89,6 +89,29 @@ if (!fpa.size) {
 }
 log('FPA no Senado:', fpa.size, 'senadores', fonteFPA ? `(${fonteFPA})` : '(sem lista: cadastre em config/fpa-senadores.json)');
 
+// ---------- 2b. pauta do plenário (mês atual e próximo) ----------
+{
+  const hoje = new Date(), meses = [0, 1].map(k => { const d = new Date(hoje.getFullYear(), hoje.getMonth() + k, 1); return `${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, '0')}`; });
+  const hojeIso = hoje.toISOString().slice(0, 10), sessoes = [];
+  for (const m of meses) {
+    const j = await get(`/plenario/agenda/mes/${m}.json`);
+    for (const ss of achar(j, o => o.DataSessao && (o.CodigoSessao || o.Materias || o.Itens))) {
+      const data = String(ss.DataSessao).slice(0, 10).split('/').reverse().join('-').replace(/^(\d{2})-(\d{2})-(\d{4})$/, '$3-$2-$1');
+      if (data < hojeIso) continue;
+      const itens = achar(ss, o => o.CodigoMateria || o.IdentificacaoMateria?.CodigoMateria).map(o => {
+        const i = o.IdentificacaoMateria || o;
+        const sig = i.SiglaSubtipoMateria || i.SiglaMateria || i.Sigla, n = i.NumeroMateria || i.Numero, a = i.AnoMateria || i.Ano;
+        return { chave: String(i.CodigoMateria), rotulo: sig ? `${sig} ${Number(n) || n}/${a}` : `Matéria ${i.CodigoMateria}`, ementa: o.EmentaMateria || i.EmentaMateria || o.Ementa || '', relator: o.NomeRelator || null, destaques: [] };
+      });
+      const vist = new Set();
+      sessoes.push({ id: String(ss.CodigoSessao || data), casa: 'senado', data, hora: String(ss.HoraInicioSessao || ss.Hora || '').slice(0, 5), orgao: 'PLEN', titulo: ss.DescricaoTipoSessao || ss.TipoSessao || 'Sessão do Senado', itens: itens.filter(x => !vist.has(x.chave) && vist.add(x.chave)) });
+    }
+  }
+  await fs.mkdir(OUT, { recursive: true });
+  await fs.writeFile(path.join(OUT, 'senado-pauta.json'), JSON.stringify(sessoes.filter(x => x.itens.length).sort((a, b) => a.data.localeCompare(b.data))));
+  log('pauta:', sessoes.length, 'sessões');
+}
+
 // ---------- 3. votações nominais ----------
 const anoAtual = new Date().getFullYear(), anos = [];
 for (let a = cfg.anoInicial; a <= anoAtual; a++) anos.push(a);
@@ -117,6 +140,9 @@ for (const v of votacoes) v.orient = oriPorSeq.get(String(v.seq)) || {};
 log(datas.length, 'dias de sessão,', oriPorSeq.size, 'votações com orientação');
 
 // ---------- 5. normalização e análise ----------
+let painel = null;
+if (process.env.URL && !FIXTURES) { try { const r = await fetch(`${process.env.URL}/api/posicoes?casa=senado`); if (r.ok) painel = await r.json(); } catch {} }
+const posDe = p => (p === 'favoravel' || p === 'S' ? 'S' : p === 'contraria' || p === 'N' ? 'N' : null);
 let camara = []; try { camara = JSON.parse(await fs.readFile(path.join(OUT, 'votacoes.json'), 'utf8')); } catch {}
 const posCamara = new Map(), agroCamara = new Set();
 for (const v of camara) if (v.prop?.rotulo) { const k = norm(v.prop.rotulo).replace(/\s+/g, ' '); agroCamara.add(k); if (v.pos && v.tipo === 'merito') posCamara.set(k, v.pos); }
@@ -130,6 +156,8 @@ const V = votacoes.map(x => {
     agroExtra: agroCamara.has(chave), posExterna: posCamara.get(chave)
   };
   if (x.id in manual) item.posManual = manual[x.id] ? (norm(manual[x.id]).startsWith('s') ? 'S' : 'N') : null;
+  if (painel?.votacoes?.[x.id]) { item.posManual = posDe(painel.votacoes[x.id].pos); item.posManualFonte = 'painel FPA'; }
+  const pk = item.prop?.id; if (pk && painel?.props?.[pk]) item.posProp = posDe(painel.props[pk].pos);
   return item;
 });
 await analisar({

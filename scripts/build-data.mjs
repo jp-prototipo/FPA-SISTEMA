@@ -172,6 +172,49 @@ const comissoes = (await pool(cfg.comissoes, 3, async sigla => {
   return { sigla, id: Number(o.id), nome: o.nome || o.apelido || sigla, membros: membros.filter(m => !vist.has(m.id) && vist.add(m.id)) };
 })).filter(Boolean);
 
+// ---------- 4a. pauta das próximas sessões (plenário e comissões acompanhadas) ----------
+const fimPauta = new Date(Date.now() + 21 * 864e5).toISOString().slice(0, 10);
+const orgaosPauta = [{ id: 180, sigla: 'PLEN' }, ...comissoes.map(c => ({ id: c.id, sigla: c.sigla }))];
+const eventos = (await pool(orgaosPauta, 3, async o => (await apiAll(`/eventos?idOrgao=${o.id}&dataInicio=${hoje}&dataFim=${fimPauta}&itens=100&ordem=ASC&ordenarPor=dataHoraInicio`)).map(e => ({ ...e, _sigla: o.sigla })))).flat();
+const pauta = (await pool(eventos, 4, async e => {
+  const itens = (await getJson(`${API}/eventos/${e.id}/pauta`, { optional: true }))?.dados || [];
+  const out = await pool(itens, 3, async it => {
+    const p = it.proposicao_ || it.proposicaoRelacionada_ || {};
+    if (!p.id) return null;
+    const rel = (await getJson(`${API}/proposicoes/${p.id}/relacionadas`, { optional: true }))?.dados || [];
+    return {
+      chave: String(p.id), rotulo: `${p.siglaTipo} ${p.numero}/${p.ano}`, ementa: p.ementa || '', regime: it.regime || null, topico: it.topico || null,
+      relator: it.relator ? `${it.relator.nome} (${it.relator.siglaPartido}-${it.relator.siglaUf})` : null, situacao: it.situacaoItem || null,
+      destaques: rel.filter(r => ['DTQ', 'EMP', 'EMA', 'SBE'].includes(r.siglaTipo)).map(r => ({ id: String(r.id), rotulo: `${r.siglaTipo} ${r.numero}/${r.ano}`, ementa: r.ementa || '' }))
+    };
+  });
+  return { id: String(e.id), casa: 'camara', data: String(e.dataHoraInicio || '').slice(0, 10), hora: String(e.dataHoraInicio || '').slice(11, 16), orgao: e._sigla,
+    titulo: e.descricaoTipo || e.descricao || 'Sessão', descricao: e.descricao || '', situacao: e.situacao || null, itens: out.filter(Boolean) };
+})).filter(e => e.itens.length).sort((a, b) => (a.data + a.hora).localeCompare(b.data + b.hora));
+await fs.mkdir(OUT, { recursive: true });
+await fs.writeFile(path.join(OUT, 'pauta.json'), JSON.stringify(pauta));
+log('pauta:', pauta.length, 'sessões/reuniões com itens');
+
+// ---------- 4b. posições gravadas no painel do site (Netlify Blobs) ----------
+async function posicoesDoSite(casa) {
+  const base = process.env.URL; if (!base || FIXTURES) return null;
+  try { const r = await fetch(`${base}/api/posicoes?casa=${casa}`); if (r.ok) return await r.json(); } catch {}
+  return null;
+}
+const painel = await posicoesDoSite('camara');
+const posDe = p => (p === 'favoravel' || p === 'S' ? 'S' : p === 'contraria' || p === 'N' ? 'N' : null);
+if (painel) log('posições do painel:', Object.keys(painel.props || {}).length, 'proposições,', Object.keys(painel.votacoes || {}).length, 'votações');
+
+// ---------- 4c. proposições do agro apresentadas desde o ano inicial ----------
+const refTemas = await apiAll('/referencias/proposicoes/codTema');
+const codsAgro = refTemas.filter(t => cfg.temasCamaraAgro.some(a => norm(t.nome).includes(norm(a)))).map(t => t.cod);
+const propsExtras = [];
+for (const cod of codsAgro) {
+  const lst = await apiAll(`/proposicoes?codTema=${cod}&dataApresentacaoInicio=${cfg.anoInicial}-01-01&siglaTipo=PL,PLP,PEC,MPV,PDL&itens=100&ordem=DESC&ordenarPor=id`);
+  for (const x of lst) propsExtras.push({ id: x.id, rotulo: `${x.siglaTipo} ${x.numero}/${x.ano}`, ementa: x.ementa, ano: x.ano });
+}
+log('proposições do agro desde', cfg.anoInicial + ':', propsExtras.length);
+
 // ---------- 5. normalização de todas as votações nominais ----------
 const V = [];
 for (const [id, lista] of votos) {
@@ -187,11 +230,13 @@ for (const [id, lista] of votos) {
     orient: orient.get(id) || {}, lista
   };
   if (id in manual) item.posManual = manual[id] ? (norm(manual[id]).startsWith('s') ? 'S' : 'N') : null;
+  if (painel?.votacoes?.[id]) { item.posManual = posDe(painel.votacoes[id].pos); item.posManualFonte = 'painel FPA'; }
+  if (propId && painel?.props?.[propId]) item.posProp = posDe(painel.props[propId].pos);
   V.push(item);
 }
 
 await analisar({
   casa: 'camara', prefixo: '', V, atuais: deputadosAtuais, fpa: membrosFPA, comissoes, cfg, OUT,
   metaExtra: { amostra: !!FIXTURES, legislatura, anos, fpa },
-  fotoPadrao: id => `https://www.camara.leg.br/internet/deputado/bandep/${id}.jpg`
+  fotoPadrao: id => `https://www.camara.leg.br/internet/deputado/bandep/${id}.jpg`, propsExtras
 });

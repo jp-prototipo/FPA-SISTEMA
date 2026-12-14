@@ -69,6 +69,19 @@ for (let ano = 2023; ano <= anoAtual; ano++) {
   for (const [n, d] of [['votacoes', vot], ['votacoesVotos', votos], ['votacoesOrientacoes', ori], ['votacoesProposicoes', vp]])
     await put(`https://dadosabertos.camara.leg.br/arquivos/${n}/json/${n}-${ano}.json`, d);
 }
+await put(API + '/referencias/proposicoes/codTema', [{ cod: 62, nome: 'Agricultura, Pecuária, Pesca e Extrativismo' }, { cod: 41, nome: 'Educação' }]);
+const listaAgro = Array.from({ length: 60 }, (_, i) => ({ id: 300000 + i, siglaTipo: pick(['PL', 'PL', 'PLP', 'PEC']), numero: 1000 + i * 7, ano: 2023 + (i % 4), ementa: pick(ementasAgro) }));
+await put(`${API}/proposicoes?codTema=62&dataApresentacaoInicio=2023-01-01&siglaTipo=PL,PLP,PEC,MPV,PDL&itens=100&ordem=DESC&ordenarPor=id`, listaAgro);
+const hojeF = new Date(), fimF = new Date(Date.now() + 21 * 864e5);
+const dIso = d => d.toISOString().slice(0, 10);
+const evs = [0, 1, 2].map(k => ({ id: 77000 + k, dataHoraInicio: dIso(new Date(Date.now() + (k * 2 + 1) * 864e5)) + 'T' + ['14:00', '10:00', '13:55'][k], descricaoTipo: ['Sessão Deliberativa Extraordinária', 'Sessão Deliberativa', 'Sessão Deliberativa'][k], descricao: 'Sessão do Plenário', situacao: 'Convocada' }));
+await put(`${API}/eventos?idOrgao=180&dataInicio=${dIso(hojeF)}&dataFim=${dIso(fimF)}&itens=100&ordem=ASC&ordenarPor=dataHoraInicio`, evs);
+for (const e of evs) {
+  const itens = Array.from({ length: 4 }, (_, i) => { const x = listaAgro[(e.id % 10) * 4 + i]; return { ordem: i + 1, regime: pick(['Urgência (Art. 155, RICD)', 'Prioridade']), topico: 'Matéria sobre a mesa', proposicao_: x, relator: { nome: `${pick(nomes)} ${pick(sobren)}`, siglaPartido: pick(['PG', 'PC', 'PA']), siglaUf: pick(ufs) }, situacaoItem: 'Não apreciado' }; });
+  await put(`${API}/eventos/${e.id}/pauta`, itens);
+  for (const it of itens) await put(`${API}/proposicoes/${it.proposicao_.id}/relacionadas`, rnd() < .6 ? [{ id: it.proposicao_.id + 900000, siglaTipo: 'DTQ', numero: 1, ano: 2026, ementa: 'Destaque de bancada para votação em separado do art. 3º' }] : []);
+}
+
 const coms = [['CAPADR', 'Comissão de Agricultura, Pecuária, Abastecimento e Desenvolvimento Rural', 51], ['CMADS', 'Comissão de Meio Ambiente e Desenvolvimento Sustentável', 27], ['CCJC', 'Comissão de Constituição e Justiça e de Cidadania', 66], ['CFT', 'Comissão de Finanças e Tributação', 41]];
 let oid = 5000;
 for (const [sigla, nome, n] of coms) {
@@ -108,5 +121,10 @@ for (let ano = 2023; ano <= anoAtual; ano++) {
   }
   await putS(`/votacao?ano=${ano}`, lista);
   for (const [d, vs] of Object.entries(porData)) await putS(`/plenario/votacao/orientacaoBancada/${d.replace(/-/g, '')}.json`, { votacoes: vs });
+}
+{
+  const m = `${hojeF.getFullYear()}${String(hojeF.getMonth() + 1).padStart(2, '0')}`;
+  const amanha = new Date(Date.now() + 2 * 864e5).toISOString().slice(0, 10);
+  await putS(`/plenario/agenda/mes/${m}.json`, { AgendaPlenario: { Sessoes: { Sessao: [{ CodigoSessao: '551', DataSessao: amanha, HoraInicioSessao: '14:00', DescricaoTipoSessao: 'Sessão Deliberativa Ordinária', Materias: { Materia: [0, 1, 2].map(i => ({ IdentificacaoMateria: { CodigoMateria: String(800 + i), SiglaSubtipoMateria: 'PL', NumeroMateria: String(120 + i), AnoMateria: '2026' }, EmentaMateria: ementasAgro[i] })) } }] } } });
 }
 console.log('fixtures do Senado criadas');

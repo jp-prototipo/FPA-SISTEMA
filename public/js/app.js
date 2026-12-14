@@ -1,5 +1,6 @@
 import { esc, fmt, pctTxt, dataBR, norm, VOTO_TXT, chipAlinh, corProb, loadAll, api, baixarCSV, phi, FONTES, FONTE_NOME, probVoto, probPartido, foto } from './core.js';
 import { hemiciclo, dispersao, contarPalavras, nuvem } from './charts.js';
+import * as POS from './posicoes.js';
 
 const $view = document.getElementById('view');
 let D = null;
@@ -26,7 +27,7 @@ function tabela(el, { colunas, linhas, ordem = null, desc = true, clique = null,
     el.innerHTML = `<div class="scroll"><table class="t"><thead><tr>${colunas.map((c, i) => `<th scope="col" class="${c.v ? 'sortable' : ''} ${c.cls || ''}" data-i="${i}" ${c.w ? `style="width:${c.w}"` : ''}>${esc(c.t)}${col === i ? (dsc ? ' ↓' : ' ↑') : ''}</th>`).join('')}</tr></thead>
 <tbody>${ls.slice(0, limite).map((d, k) => `<tr class="${clique ? 'click' : ''}" data-k="${k}">${colunas.map(c => `<td class="${c.cls || ''}">${c.h(d)}</td>`).join('')}</tr>`).join('') || `<tr><td colspan="${colunas.length}"><div class="empty">${esc(vazio)}</div></td></tr>`}</tbody></table></div>${mais}`;
     el.querySelectorAll('th.sortable').forEach(th => th.onclick = () => { const i = +th.dataset.i; if (col === i) dsc = !dsc; else { col = i; dsc = true; } desenhar(); });
-    if (clique) el.querySelectorAll('tbody tr[data-k]').forEach(tr => tr.onclick = e => { if (e.target.closest('a')) return; clique(ls[+tr.dataset.k]); });
+    if (clique) el.querySelectorAll('tbody tr[data-k]').forEach(tr => tr.onclick = e => { if (e.target.closest('a,button,select,input,textarea')) return; clique(ls[+tr.dataset.k]); });
   };
   desenhar();
 }
@@ -40,39 +41,103 @@ const chipRes = v => v.fpaVenceu == null ? '<span class="chip n">–</span>' : v
 const rotProp = v => v.prop?.rotulo || 'Votação ' + v.id;
 const opts = (lista, sel) => lista.map(o => { const [val, txt] = Array.isArray(o) ? o : [o, o]; return `<option value="${esc(val)}" ${String(val) === String(sel) ? 'selected' : ''}>${esc(txt)}</option>`; }).join('');
 
+// ---------- utilidades de posição ----------
+const posProp = chave => D.pos?.props?.[chave] || null;
+function posSeg(tipo, chave, atual, extra = {}, opcoes = [['favoravel', 'Favorável', 'fav'], ['contraria', 'Contrária', 'con'], ['indiferente', 'Indiferente', 'ind']]) {
+  const dis = POS.logado() ? '' : 'aria-disabled="true" title="Entre para editar"';
+  return `<div class="pos-seg" role="group" aria-label="Posição da FPA" ${dis} data-tipo="${tipo}" data-chave="${esc(chave)}" data-extra="${esc(JSON.stringify(extra))}">${opcoes.map(([v, t, c]) => `<button type="button" data-v="${v}" class="${c} ${atual === v ? 'on' : ''}" aria-pressed="${atual === v}">${t}</button>`).join('')}</div>`;
+}
+const quem = o => (o ? `<div class="quem">${esc(o.autor || '')}, ${dataBR(o.em)}${o.nota ? ` · ${esc(o.nota)}` : ''}</div>` : '');
+// liga todos os seletores de posição da tela; ao salvar, chama de novo a tela
+function ligarPosicoes(raiz = document, depois = render) {
+  raiz.querySelectorAll('.pos-seg').forEach(g => g.querySelectorAll('button').forEach(b => b.onclick = async () => {
+    if (!POS.logado()) { abrirLogin(); return; }
+    const atual = b.classList.contains('on'), extra = JSON.parse(g.dataset.extra || '{}');
+    g.querySelectorAll('button').forEach(x => x.disabled = true);
+    try { D.pos = await POS.salvar(D.casa, { tipo: g.dataset.tipo, chave: g.dataset.chave, pos: atual ? null : b.dataset.v, ...extra }); depois(); }
+    catch (e) { alert(e.message); g.querySelectorAll('button').forEach(x => x.disabled = false); }
+  }));
+}
+// lista unificada de proposições: dados do build + acompanhadas + posições gravadas
+function todasProposicoes() {
+  const m = new Map(D.proposicoes.map(p => [p.id, { ...p }]));
+  const add = (k, o) => { if (!m.has(k)) m.set(k, { id: k, rotulo: o.rotulo || k, ementa: o.ementa || '', temas: [], cats: [], votacoes: 0, ultima: null, manual: true }); };
+  for (const [k, o] of Object.entries(D.pos?.acompanhadas || {})) add(k, o);
+  for (const [k, o] of Object.entries(D.pos?.props || {})) add(k, o);
+  for (const s of sessoesTodas()) for (const it of s.itens) add(it.chave, it);
+  return [...m.values()];
+}
+function sessoesTodas() {
+  const hoje = new Date().toISOString().slice(0, 10);
+  const manuais = Object.entries(D.pos?.sessoes || {}).map(([k, o]) => ({ id: 'm-' + k, chaveManual: k, casa: D.casa, data: o.data, hora: '', orgao: 'PLEN', titulo: o.titulo || 'Sessão cadastrada', itens: (o.itens || []).map(i => ({ ...i, destaques: [] })), manual: true, autor: o.autor }));
+  return [...D.pauta, ...manuais].filter(x => x.data >= hoje).sort((a, b) => (a.data + a.hora).localeCompare(b.data + b.hora));
+}
+
 // ---------- PAINEL ----------
 function vPainel() {
-  const V = D.votacoes, com = V.filter(v => v.fpaVenceu != null), vit = com.filter(v => v.fpaVenceu).length;
-  const membros = D.emExercicio.filter(d => d.fpa);
-  const deNome = membros.filter(d => d.alinh != null && d.n >= 10 && d.alinh < 50).sort((a, b) => a.alinh - b.alinh);
-  const aliadosFora = D.emExercicio.filter(d => !d.fpa && d.alinh != null && d.n >= 10 && d.alinh >= 80).sort((a, b) => b.alinh - a.alinh);
-  const medFPA = Math.round(membros.filter(d => d.alinh != null).reduce((s, d) => s + d.alinh, 0) / Math.max(1, membros.filter(d => d.alinh != null).length));
-  const temas = D.meta.taxonomia.concat('Outros temas do agro').map(t => {
-    const vs = V.filter(v => v.temas.includes(t)), c = vs.filter(v => v.fpaVenceu != null);
-    return { t, n: vs.length, vit: c.length ? Math.round(100 * c.filter(v => v.fpaVenceu).length / c.length) : null };
-  }).filter(x => x.n);
+  const T = D.T, V = D.votacoes, com = V.filter(v => v.fpaVenceu != null), vit = com.filter(v => v.fpaVenceu).length;
+  const ativos = D.emExercicio, firmes = ativos.filter(d => d.alinh != null && d.alinh >= 65).length, contra = ativos.filter(d => d.alinh != null && d.alinh <= 35).length;
+  const meio = ativos.length - firmes - contra, folga = firmes - T.absoluta;
+  const membros = ativos.filter(d => d.fpa);
+  const ord = [...ativos].sort((a, b) => (a.alinh ?? 50) - (b.alinh ?? 50));
+  const seats = ord.map(d => ({ cor: d.alinh == null ? '#E7E9DE' : d.alinh >= 65 ? '#2F8F5B' : d.alinh <= 35 ? '#A8323E' : '#C9CBBB', borda: d.alinh == null ? '#C9CBBB' : null, titulo: `${d.nome} (${d.partido}-${d.uf}) · alinhamento ${d.alinh ?? 'sem dados'}${d.fpa ? ' · FPA' : ''}`, href: '#/deputado/' + d.id }));
+  const sess = sessoesTodas().slice(0, 8);
+  const props = todasProposicoes(), cont = { favoravel: 0, contraria: 0, indiferente: 0 };
+  for (const p of props) { const o = posProp(p.id); if (o) cont[o.pos] = (cont[o.pos] || 0) + 1; }
+  const semPos = props.length - cont.favoravel - cont.contraria - cont.indiferente;
+  const naPauta = new Set(sess.flatMap(x => x.itens.map(i => i.chave))), naPautaSem = [...naPauta].filter(k => !posProp(k)).length;
+  const meses = D.serie.slice(-24), maxM = Math.max(1, ...meses.map(m => Math.max(m.v, m.d)));
+  const partidos = D.partidos.filter(p => p.sigla && p.alinh != null && p.n >= (D.casa === 'senado' ? 1 : 3)).sort((a, b) => b.alinh - a.alinh);
+  const porUF = {}; for (const d of ativos) if (d.alinh != null) { const o = porUF[d.uf] ||= [0, 0]; o[0] += d.alinh; o[1]++; }
+  const temas = D.meta.taxonomia.map(t => { const vs = V.filter(v => v.temas.includes(t) && v.fpaVenceu != null); return { t, n: vs.length, p: vs.length ? Math.round(100 * vs.filter(v => v.fpaVenceu).length / vs.length) : null }; }).filter(x => x.n >= 2).sort((a, b) => b.p - a.p);
+  const corA = a => (a >= 65 ? '#2F8F5B' : a <= 35 ? '#A8323E' : '#A3A690');
+  const W = 640, H = 200, mid = 100, bw = meses.length ? Math.min(22, (W - 40) / meses.length - 4) : 10;
+  const MES = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
+  const barras = meses.map((m, i) => { const x = 30 + i * ((W - 40) / Math.max(1, meses.length)); const hv = (mid - 16) * m.v / maxM, hd = (mid - 16) * m.d / maxM; const rot = `${MES[+m.mes.slice(5) - 1]}/${m.mes.slice(2, 4)}`;
+    return `<g data-tip="${rot}: ${m.v} vitórias, ${m.d} derrotas"><rect x="${x - 2}" y="6" width="${bw + 4}" height="${H - 30}" fill="transparent"/><rect x="${x}" y="${mid - hv}" width="${bw}" height="${hv}" rx="3" fill="#2F8F5B"/><rect x="${x}" y="${mid + 2}" width="${bw}" height="${hd}" rx="3" fill="#A8323E"/>${i % 3 === 0 ? `<text x="${x + bw / 2}" y="${H - 6}" font-size="11" fill="#6E7A72" text-anchor="middle">${rot}</text>` : ''}</g>`; }).join('');
+  const TILES = { RR: [1, 0], AP: [3, 0], AM: [1, 1], PA: [2, 1], MA: [3, 1], CE: [4, 1], RN: [5, 1], AC: [0, 2], RO: [1, 2], MT: [2, 2], TO: [3, 2], PI: [4, 2], PB: [5, 2], MS: [1, 3], GO: [2, 3], DF: [3, 3], BA: [4, 3], PE: [5, 3], PR: [1, 4], SP: [2, 4], MG: [3, 4], ES: [4, 4], AL: [5, 4], SC: [1, 5], RJ: [3, 5], SE: [5, 5], RS: [1, 6] };
+  const RAMPA = ['#EDF2EA', '#C6DDCB', '#8FC3A1', '#4E9A6D', '#1F6B45'];
+  const tiles = Object.entries(TILES).map(([uf, [c, r]]) => { const o = porUF[uf], m = o ? Math.round(o[0] / o[1]) : null; const k = m == null ? -1 : Math.min(4, Math.floor(m / 20));
+    return `<a href="#/deputados?uf=${uf}" style="grid-column:${c + 1};grid-row:${r + 1};background:${k < 0 ? '#F3F4EE' : RAMPA[k]};color:${k >= 3 ? '#fff' : '#17261F'}" data-tip="${uf}: alinhamento médio ${m ?? 'sem dados'}${o ? ` · ${o[1]} ${T.pluralMin}` : ''}">${uf}<small>${m ?? '–'}</small></a>`; }).join('');
   $view.innerHTML = `
-<div class="head"><div><div class="eyebrow">${D.T.nome} · ${D.meta.anos[0]} a ${D.meta.anos.at(-1)}</div><h1>Painel</h1></div>
-<a class="btn" href="#/previsao">Simular uma votação</a></div>
-<div class="grid-kpi">
-<div class="card kpi"><div class="l">Votações nominais do agro</div><div class="v">${fmt(V.length)}</div><div class="s">${fmt(D.meta.totais.comPosicao)} com posição FPA definida</div></div>
-<div class="card kpi"><div class="l">Vitórias da FPA</div><div class="v" style="color:#1E7A46">${com.length ? Math.round(100 * vit / com.length) + '%' : '–'}</div><div class="s">${fmt(vit)} de ${fmt(com.length)} com resultado conhecido</div></div>
-<div class="card kpi"><div class="l">Membros da FPA em exercício</div><div class="v">${fmt(membros.length)}</div><div class="s">alinhamento médio ${pctTxt(medFPA)}</div></div>
-<div class="card kpi"><div class="l">Aliados fora da FPA</div><div class="v">${fmt(aliadosFora.length)}</div><div class="s">não membros com alinhamento de 80 ou mais</div></div>
+<section class="radar">
+<div>
+<div class="contexto">${T.nome}, votações nominais do agro de ${D.meta.anos[0]} a ${D.meta.anos.at(-1)}</div>
+<p class="manchete"><span class="nfav">${firmes}</span> ${T.pluralMin} votam com a FPA em pelo menos 2 de cada 3 votações${D.casa === 'camara' || D.casa === 'senado' ? `, ${Math.abs(folga)} ${folga >= 0 ? 'acima' : 'abaixo'} da maioria absoluta` : ''}.</p>
+<div class="fatos">
+<div class="fato"><b>${com.length ? Math.round(100 * vit / com.length) + '%' : '–'}</b><span>das votações do agro vencidas pela FPA (${vit} de ${com.length})</span></div>
+<div class="fato"><b>${meio}</b><span>${T.pluralMin} no meio do caminho, entre 35 e 65</span></div>
+<div class="fato"><b>${membros.length}</b><span>membros da FPA em exercício${D.meta.fpa ? '' : ' (lista pendente)'}</span></div>
 </div>
-<section class="card flush"><div class="card-h"><div><h2>Últimas votações do agro</h2><div class="sub">Clique para ver o placar, as orientações e quem divergiu</div></div><a class="btn" href="#/votacoes">Ver todas</a></div><div id="tUlt"></div></section>
+<div class="legend" style="margin-top:18px"><span><i style="background:#2F8F5B"></i>Alinhado (65 ou mais)</span><span><i style="background:#C9CBBB"></i>Entre 35 e 65</span><span><i style="background:#A8323E"></i>Contrário (35 ou menos)</span></div>
+</div>
+<div>${hemiciclo(seats, `Alinhamento ao agro de cada ${T.singMin}`)}<div class="sub" style="text-align:center;margin:0 auto">Cada ponto é um ${T.singMin}, do menos ao mais alinhado. Clique para abrir o perfil.</div></div>
+</section>
+
+<section>
+<div class="pnl-h" style="margin-bottom:10px"><div><h2>Próximas sessões</h2><div class="sub">${sess.length ? `${naPauta.size} proposições em pauta, ${naPautaSem} ainda sem posição da FPA` : 'Nenhuma sessão com pauta publicada para as próximas semanas'}</div></div><a class="btn peq" href="#/pauta">Abrir pauta</a></div>
+<div class="sessoes">${sess.map(x => { const d = new Date(x.data + 'T12:00:00'); const sem = x.itens.filter(i => !posProp(i.chave)).length;
+  return `<a class="sessao" href="#/pauta/${encodeURIComponent(x.id)}"><div><div class="dia">${String(d.getDate()).padStart(2, '0')}</div><div class="mes">${MES[d.getMonth()]}${x.hora ? ', ' + x.hora : ''}</div></div><div><div style="font-weight:600">${esc(x.orgao === 'PLEN' ? 'Plenário' : x.orgao)}</div><div class="muted" style="font-size:13px">${x.itens.length} ${x.itens.length === 1 ? 'item' : 'itens'}${sem ? `, <b style="color:var(--con-d)">${sem} sem posição</b>` : ', todos com posição'}</div></div></a>`; }).join('') || '<div class="pnl empty" style="flex:1">Cadastre uma sessão na aba Pauta quando a ordem do dia for divulgada.</div>'}</div>
+</section>
+
 <div class="cols">
-<section class="card c1"><h2>Membros da FPA que mais votam contra</h2><div class="sub">Alinhamento abaixo de 50, com pelo menos 10 votações</div><div style="margin-top:8px">${deNome.slice(0, 8).map(d => `<a class="list-row" href="#/deputado/${d.id}"><div><div style="font-weight:600">${esc(d.nome)}</div><div class="muted" style="font-size:12px">${esc(d.partido)} · ${esc(d.uf)}</div></div>${chipAlinh(d.alinh)}</a>`).join('') || '<div class="empty">Nenhum</div>'}</div>${deNome.length > 8 ? `<a href="#/deputados?f=denome" style="font-size:13px">Ver os ${deNome.length}</a>` : ''}</section>
-<section class="card c1"><h2>Aliados fora da FPA</h2><div class="sub">Candidatos naturais a aderir à frente</div><div style="margin-top:8px">${aliadosFora.slice(0, 8).map(d => `<a class="list-row" href="#/deputado/${d.id}"><div><div style="font-weight:600">${esc(d.nome)}</div><div class="muted" style="font-size:12px">${esc(d.partido)} · ${esc(d.uf)}</div></div>${chipAlinh(d.alinh)}</a>`).join('') || '<div class="empty">Nenhum</div>'}</div>${aliadosFora.length > 8 ? `<a href="#/deputados?f=aliados" style="font-size:13px">Ver os ${aliadosFora.length}</a>` : ''}</section>
-<section class="card flush c1"><div class="card-h"><h2>Desempenho por tema</h2></div><div id="tTemas"></div></section>
+<section class="pnl c2"><div class="pnl-h"><div><h2>Vitórias e derrotas por mês</h2><div class="sub">Votações do agro com posição da FPA. Para cima, vitórias; para baixo, derrotas.</div></div><div class="legend"><span><i style="background:#2F8F5B"></i>Vitórias</span><span><i style="background:#A8323E"></i>Derrotas</span></div></div>
+${meses.length ? `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Vitórias e derrotas da FPA por mês" style="width:100%;height:auto;margin-top:10px;font-family:IBM Plex Sans,sans-serif"><line x1="24" x2="${W - 6}" y1="${mid + 1}" y2="${mid + 1}" stroke="#4E5B53"/>${barras}</svg>` : '<div class="empty">Sem votações com resultado conhecido.</div>'}</section>
+<section class="pnl c1"><div class="pnl-h"><div><h2>Posições da FPA</h2><div class="sub">${props.length} proposições acompanhadas</div></div><a class="btn peq" href="#/proposicoes?f=sem">Definir posições</a></div>
+<div class="resumo-pos" style="margin:18px 0 12px">${[['favoravel', '#2F8F5B'], ['contraria', '#A8323E'], ['indiferente', '#8C8F7A']].map(([k, c]) => cont[k] ? `<span style="flex:${cont[k]};background:${c}" data-tip="${POS.POS_TXT[k]}: ${cont[k]}"></span>` : '').join('')}${semPos ? `<span style="flex:${semPos};background:#E7E9DE" data-tip="Sem posição: ${semPos}"></span>` : ''}</div>
+<div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">${[['Favorável', cont.favoravel, '#2F8F5B', 'favoravel'], ['Contrária', cont.contraria, '#A8323E', 'contraria'], ['Indiferente', cont.indiferente, '#8C8F7A', 'indiferente'], ['Sem posição', semPos, '#C9CBBB', 'sem']].map(([t, n, c, f]) => `<a href="#/proposicoes?f=${f}" style="text-decoration:none;color:var(--tinta);border-left:4px solid ${c};padding:4px 10px"><b class="num" style="font-size:24px">${n}</b><div class="muted" style="font-size:12.5px">${t}</div></a>`).join('')}</div>
+${naPautaSem ? `<p class="aviso" style="margin:14px 0 0">${naPautaSem} ${naPautaSem === 1 ? 'proposição na pauta está' : 'proposições na pauta estão'} sem posição.</p>` : ''}</section>
+</div>
+
+<div class="cols">
+<section class="pnl c1"><div class="pnl-h"><div><h2>Partidos</h2><div class="sub">Alinhamento médio ao agro. Clique para ver os ${T.pluralMin}.</div></div></div>
+<div style="margin-top:12px">${partidos.map(p => `<a class="hbar" href="#/deputados?partido=${encodeURIComponent(p.sigla)}" data-tip="${esc(p.sigla)}: ${p.n} ${T.pluralMin}, ${p.fpa} na FPA, governismo ${pctTxt(p.gov)}"><b>${esc(p.sigla)}</b><span class="trilho"><span style="width:${p.alinh}%;background:${corA(p.alinh)}"></span></span><span class="num" style="text-align:right">${p.alinh}</span></a>`).join('')}</div></section>
+<section class="pnl c1"><div class="pnl-h"><div><h2>Mapa por estado</h2><div class="sub">Alinhamento médio da bancada de cada UF. Clique para filtrar.</div></div></div>
+<div style="display:flex;gap:20px;align-items:flex-end;flex-wrap:wrap;margin-top:14px"><div class="tiles">${tiles}</div>
+<div class="legend" style="flex-direction:column;gap:6px">${RAMPA.map((c, i) => `<span><i style="background:${c};border:1px solid #D9DCCD"></i>${i * 20} a ${i * 20 + 20}</span>`).reverse().join('')}</div></div></section>
+<section class="pnl c1"><div class="pnl-h"><div><h2>Onde a FPA ganha</h2><div class="sub">Taxa de vitória por tema do agro</div></div></div>
+<div style="margin-top:12px">${temas.map(x => `<a class="hbar" style="grid-template-columns:150px 1fr 40px" href="#/votacoes?tema=${encodeURIComponent(x.t)}" data-tip="${esc(x.t)}: ${x.p}% de vitórias em ${x.n} votações"><span style="font-size:13px">${esc(x.t)}</span><span class="trilho"><span style="width:${x.p}%;background:${corA(x.p)}"></span></span><span class="num" style="text-align:right">${x.p}%</span></a>`).join('') || '<div class="empty">Sem dados</div>'}</div></section>
 </div>`;
-  tabela(document.getElementById('tUlt'), {
-    linhas: V.slice(0, 8), clique: v => location.hash = '#/votacao/' + v.id, colunas: [
-      { t: 'Data', h: v => dataBR(v.data) }, { t: 'Proposição', h: v => `<div style="font-weight:600">${esc(rotProp(v))}</div><div class="muted" style="font-size:13px">${esc((v.prop?.ementa || v.descricao).slice(0, 110))}</div>` },
-      { t: 'Tema', h: v => esc(v.temas[0]) }, { t: 'Placar', h: v => `<span class="num">${v.placar.S} × ${v.placar.N + v.placar.O}</span>` },
-      { t: 'Posição FPA', h: chipPos }, { t: 'Resultado', h: chipRes }]
-  });
-  tabela(document.getElementById('tTemas'), { linhas: temas, ordem: 1, colunas: [{ t: 'Tema', h: x => esc(x.t) }, { t: 'Votações', v: x => x.n, h: x => x.n, cls: 'r' }, { t: 'Vitórias', v: x => x.vit, h: x => pctTxt(x.vit), cls: 'r' }] });
 }
 
 // ---------- VOTAÇÕES ----------
@@ -137,6 +202,7 @@ function vVotacao(id) {
 <div class="card kpi"><div class="l">Sim</div><div class="v">${v.placar.S}</div></div>
 <div class="card kpi"><div class="l">Não + obstrução</div><div class="v">${v.placar.N + v.placar.O}</div></div>
 <div class="card kpi"><div class="l">Posição FPA</div><div class="v" style="font-size:24px;margin-top:12px">${chipPos(v)}</div><div class="s">${v.fpaSim} membros votaram Sim e ${v.fpaNao} Não</div></div>
+<div class="card kpi"><div class="l">Posição da FPA nesta votação</div><div style="margin-top:10px">${posSeg('votacao', v.id, D.pos?.votacoes?.[v.id]?.pos, {}, [['S', 'Sim', 'fav'], ['N', 'Não', 'con'], ['indiferente', 'Indiferente', 'ind']])}${quem(D.pos?.votacoes?.[v.id])}</div><div class="s">Vale na próxima atualização dos índices</div></div>
 <div class="card kpi"><div class="l">Resultado para a FPA</div><div class="v" style="font-size:24px;margin-top:12px">${chipRes(v)}</div></div>
 </div>
 <div class="cols">
@@ -151,6 +217,7 @@ function vVotacao(id) {
     { t: 'Com a FPA', v: o => o.pct, h: o => o.pct == null ? '–' : `<div style="display:flex;align-items:center;gap:8px"><div class="bar" style="flex:1"><span style="width:${o.pct}%"></span></div><span class="num">${o.pct}%</span></div>` }] });
   tabela(document.getElementById('tD'), { linhas: diverg, limite: 100, vazio: v.pos ? 'Nenhum membro divergiu.' : 'Sem posição FPA definida para esta votação.', colunas: [
     { t: D.T.sing, v: x => x.d.nome, h: x => linkDep(x.d) }, { t: 'Voto', h: x => VOTO_TXT[x.c] }, { t: 'Orientação do partido', h: x => oriTxt(v.orient[x.d.partido]) }, { t: 'Alinhamento geral', v: x => x.d.alinh, h: x => chipAlinh(x.d.alinh) }] });
+  ligarPosicoes(document.getElementById('view'));
   document.getElementById('exp').onclick = () => baixarCSV(`votos-${v.id}.csv`, [
     { titulo: D.T.singMin, valor: x => x.d.nome }, { titulo: 'partido', valor: x => x.d.partido }, { titulo: 'uf', valor: x => x.d.uf }, { titulo: 'voto', valor: x => VOTO_TXT[x.c] },
     { titulo: 'membro_fpa', valor: x => (x.d.fpa ? 'sim' : 'não') }, { titulo: 'com_a_fpa', valor: x => (v.pos && lado(x.c) ? (lado(x.c) === v.pos ? 'sim' : 'não') : '') }], votantes);
@@ -187,7 +254,7 @@ ${dispersao(pts, { eixoX: 'Governismo geral (% de votos com a orientação do go
 // ---------- DEPUTADOS ----------
 function vDeputados() {
   const p = params();
-  const st = { partido: p.get('partido') || '', uf: '', f: p.get('f') || '', q: '', cat: '' };
+  const st = { partido: p.get('partido') || '', uf: p.get('uf') || '', f: p.get('f') || '', q: '', cat: '' };
   const partidos = [...new Set(D.emExercicio.map(d => d.partido))].filter(Boolean).sort();
   const ufs = [...new Set(D.emExercicio.map(d => d.uf))].filter(Boolean).sort();
   $view.innerHTML = `
@@ -195,7 +262,7 @@ function vDeputados() {
 <div class="filters card">
 <label class="field" style="flex:1 1 200px">Buscar<input type="search" id="fQ" placeholder="Nome do ${D.T.singMin}"></label>
 <label class="field">Partido<select id="fP"><option value="">Todos</option>${opts(partidos, st.partido)}</select></label>
-<label class="field">UF<select id="fU"><option value="">Todas</option>${opts(ufs)}</select></label>
+<label class="field">UF<select id="fU"><option value="">Todas</option>${opts(ufs, st.uf)}</select></label>
 <label class="field">Grupo<select id="fF"><option value="">Todos</option>${opts([['membros', 'Membros da FPA'], ['nao', 'Não membros'], ['denome', 'Membros que votam contra (alinh. < 50)'], ['aliados', 'Aliados fora da FPA (alinh. ≥ 80)'], ['negociaveis', 'Votos negociáveis']], st.f)}</select></label>
 <label class="field">Fidelidades no tema<select id="fC"><option value="">Todas as votações</option>${opts(D.meta.categorias || [])}</select></label>
 </div>
@@ -354,12 +421,13 @@ function vComissoes() {
 // ---------- PREVISÃO ----------
 function vPrevisao() {
   const partidos = D.partidos.filter(p => p.sigla).map(p => p.sigla);
-  const st = { cat: 'Agro e abastecimento', universo: 'PLEN', quorum: 'simples', aus: 10, c: { GOV: 0, OPOS: 0, MAI: 0, MIN: 0, FPA: 1, partidos: {} } };
+  const pq = params();
+  const st = { cat: 'Agro e abastecimento', universo: 'PLEN', quorum: 'simples', aus: 10, c: { GOV: 0, OPOS: 0, MAI: 0, MIN: 0, FPA: pq.has('fpa') ? Number(pq.get('fpa')) : 1, partidos: {} } };
   if (!(D.meta.categorias || []).includes(st.cat)) st.cat = '';
   const q = D.meta.modelo?.qualidade;
   const segOri = k => `<div class="seg-ori" data-k="${k}">${[[1, 'Sim', ''], [-1, 'Não', 'nao'], [0, 'Não orienta', 'lib']].map(([v, t, c]) => `<button type="button" data-v="${v}" class="${c}">${t}</button>`).join('')}</div>`;
   $view.innerHTML = `
-<div class="head"><div><div class="eyebrow">Modelo de orientações · aprende quanto cada ${D.T.singMin} segue Governo, Oposição, Maioria, Minoria, partido e FPA</div><h1>Previsão de placar</h1></div><button class="btn" id="exp">Exportar previsões</button></div>
+<div class="head"><div><div class="eyebrow">${pq.get('rotulo') ? `Simulando ${esc(pq.get('rotulo'))}. ` : ''}O modelo aprende quanto cada ${D.T.singMin} segue Governo, Oposição, Maioria, Minoria, partido e FPA.</div><h1>Previsão de placar</h1></div><button class="btn" id="exp">Exportar previsões</button></div>
 <div class="filters card">
 <label class="field">Tema da matéria<select id="pC"><option value="">Sem tema específico</option>${opts(D.meta.categorias || [], st.cat)}</select></label>
 <label class="field">Onde<select id="pU"><option value="PLEN">Plenário</option>${opts(D.comissoes.map(c => [c.sigla, c.sigla]))}</select></label>
@@ -474,6 +542,138 @@ ${fontes.map(f => `<tr><th scope="row" style="text-align:left;font-size:14px;col
   desenhar();
 }
 
+// ---------- PROPOSIÇÕES ----------
+function vProposicoes() {
+  const p = params();
+  const st = { q: '', tema: '', f: p.get('f') || '', vot: '' };
+  const temas = D.meta.taxonomia.concat('Outros temas do agro');
+  $view.innerHTML = `
+<div class="head"><div><div class="contexto">${D.T.nome}. A posição vale para a proposição inteira e entra no cálculo dos índices na próxima atualização.</div><h1>Proposições</h1></div>
+<div style="display:flex;gap:8px;flex-wrap:wrap">${POS.logado() ? '<button class="btn" id="btnRecalc">Recalcular índices agora</button>' : '<button class="btn ouro" id="btnEntrar2">Entrar para editar</button>'}<button class="btn" id="exp">Exportar CSV</button></div></div>
+${POS.ehLocal() ? '<p class="aviso">Modo de demonstração: fora do Netlify, as posições ficam guardadas só neste navegador.</p>' : ''}
+<section class="pnl"><div id="resumo"></div></section>
+<div class="filters">
+<label class="field" style="flex:1 1 260px">Buscar<input type="search" id="fQ" placeholder="Número, ano ou palavra da ementa"></label>
+<label class="field">Tema<select id="fT"><option value="">Todos</option>${opts(temas)}</select></label>
+<label class="field">Posição da FPA<select id="fF"><option value="">Todas</option>${opts([['sem', 'Sem posição'], ['favoravel', 'Favorável'], ['contraria', 'Contrária'], ['indiferente', 'Indiferente'], ['pauta', 'Na pauta das próximas sessões']], st.f)}</select></label>
+<label class="field">Votações<select id="fV"><option value="">Todas</option><option value="com">Já votadas</option><option value="sem">Ainda não votadas</option></select></label>
+</div>
+<details class="pnl" id="addBox"><summary style="cursor:pointer;font-weight:600">Acompanhar outra proposição</summary>
+<div class="filters" style="margin-top:12px">
+<label class="field">Tipo<input type="text" id="aS" placeholder="PL" style="width:90px"></label>
+<label class="field">Número<input type="text" id="aN" placeholder="2159" style="width:110px"></label>
+<label class="field">Ano<input type="text" id="aA" placeholder="2021" style="width:90px"></label>
+<button class="btn pri" id="aBusca" type="button">Buscar e adicionar</button></div>
+<p class="sub" id="aMsg"></p></details>
+<section class="pnl flush"><div id="tP"></div></section>`;
+  const naPauta = new Set(sessoesTodas().flatMap(x => x.itens.map(i => i.chave)));
+  const desenhar = () => {
+    const todas = todasProposicoes();
+    const cont = { favoravel: 0, contraria: 0, indiferente: 0 }; for (const x of todas) { const o = posProp(x.id); if (o) cont[o.pos]++; }
+    const sem = todas.length - cont.favoravel - cont.contraria - cont.indiferente;
+    document.getElementById('resumo').innerHTML = `<div class="pnl-h"><div><h2>${todas.length} proposições acompanhadas</h2><div class="sub">Do agro na ${D.T.curto}, votadas desde ${D.meta.anos[0]}, em pauta ou adicionadas pela equipe</div></div>
+<div class="legend">${[['Favorável', cont.favoravel, '#2F8F5B'], ['Contrária', cont.contraria, '#A8323E'], ['Indiferente', cont.indiferente, '#8C8F7A'], ['Sem posição', sem, '#C9CBBB']].map(([t, n, c]) => `<span><i style="background:${c}"></i>${t}: <b>${n}</b></span>`).join('')}</div></div>
+<div class="resumo-pos" style="margin-top:12px">${[[cont.favoravel, '#2F8F5B'], [cont.contraria, '#A8323E'], [cont.indiferente, '#8C8F7A'], [sem, '#E1E3D6']].map(([n, c]) => n ? `<span style="flex:${n};background:${c}"></span>` : '').join('')}</div>`;
+    const ls = todas.filter(x => {
+      const o = posProp(x.id);
+      if (st.f === 'sem' && o) return false; if (['favoravel', 'contraria', 'indiferente'].includes(st.f) && o?.pos !== st.f) return false; if (st.f === 'pauta' && !naPauta.has(x.id)) return false;
+      if (st.tema && !(x.temas || []).includes(st.tema)) return false; if (st.vot === 'com' && !x.votacoes) return false; if (st.vot === 'sem' && x.votacoes) return false;
+      return !st.q || norm(x.rotulo + ' ' + x.ementa).includes(norm(st.q));
+    });
+    tabela(document.getElementById('tP'), { linhas: ls, limite: 300, vazio: 'Nenhuma proposição com esses filtros.', colunas: [
+      { t: 'Proposição', v: x => x.rotulo, w: '42%', h: x => `<div style="font-weight:600">${esc(x.rotulo)}${naPauta.has(x.id) ? ' <span class="chip am">em pauta</span>' : ''}${x.manual ? ' <span class="chip n">adicionada</span>' : ''}</div><div class="ementa" style="font-size:13px">${esc(x.ementa)}</div>` },
+      { t: 'Tema', v: x => x.temas?.[0] || '', h: x => `<span style="font-size:13px">${esc((x.temas || []).join(', ') || '–')}</span>` },
+      { t: 'Última votação', v: x => x.ultima?.data || '', h: x => (x.ultima ? `<a href="#/votacao/${encodeURIComponent(x.ultima.id)}">${dataBR(x.ultima.data)}</a><div>${chipRes(x.ultima)}</div>` : '<span class="muted">não votada</span>') },
+      { t: 'Posição da FPA', v: x => posProp(x.id)?.pos || '', h: x => { const o = posProp(x.id); return posSeg('prop', x.id, o?.pos, { rotulo: x.rotulo, ementa: x.ementa }) + quem(o); } }] });
+    ligarPosicoes(document.getElementById('tP'), desenhar);
+  };
+  const bind = (id, k, ev = 'change') => document.getElementById(id).addEventListener(ev, e => { st[k] = e.target.value; desenhar(); });
+  bind('fQ', 'q', 'input'); bind('fT', 'tema'); bind('fF', 'f'); bind('fV', 'vot');
+  document.getElementById('btnEntrar2')?.addEventListener('click', abrirLogin);
+  document.getElementById('btnRecalc')?.addEventListener('click', async e => { e.target.disabled = true; try { await POS.salvar(D.casa, { acao: 'recalcular', chave: 'build' }); alert('Atualização iniciada. Os índices ficam prontos em alguns minutos.'); } catch (er) { alert(er.message); } e.target.disabled = false; });
+  document.getElementById('aBusca').onclick = async () => {
+    const sg = document.getElementById('aS').value.trim().toUpperCase(), n = document.getElementById('aN').value.trim(), an = document.getElementById('aA').value.trim(), msg = document.getElementById('aMsg');
+    if (!POS.logado()) { abrirLogin(); return; }
+    if (!sg || !n || !an) { msg.textContent = 'Informe tipo, número e ano.'; return; }
+    msg.textContent = 'Buscando…';
+    let chave = null, ementa = '';
+    try {
+      if (D.casa === 'camara') { const j = await api('camara', `/proposicoes?siglaTipo=${encodeURIComponent(sg)}&numero=${encodeURIComponent(n)}&ano=${encodeURIComponent(an)}`); const x = j.dados?.[0]; if (x) { chave = String(x.id); ementa = x.ementa; } }
+      else { const j = await api('senado', `/processo?sigla=${encodeURIComponent(sg)}&numero=${encodeURIComponent(n)}&ano=${encodeURIComponent(an)}`); const x = Array.isArray(j) ? j[0] : null; if (x) { chave = String(x.codigoMateria || x.id); ementa = x.ementa || ''; } }
+    } catch {}
+    if (!chave) { chave = `${sg}-${n}-${an}`; msg.textContent = 'Não encontrei na API agora; a proposição foi adicionada só com o número.'; } else msg.textContent = 'Adicionada.';
+    try { D.pos = await POS.salvar(D.casa, { tipo: 'acompanhar', chave, rotulo: `${sg} ${n}/${an}`, ementa }); desenhar(); } catch (e) { msg.textContent = e.message; }
+  };
+  document.getElementById('exp').onclick = () => baixarCSV(`proposicoes-${D.casa}.csv`, [{ titulo: 'proposicao', valor: 'rotulo' }, { titulo: 'ementa', valor: 'ementa' }, { titulo: 'temas', valor: x => (x.temas || []).join(', ') },
+    { titulo: 'ultima_votacao', valor: x => x.ultima?.data || '' }, { titulo: 'posicao_fpa', valor: x => POS.POS_TXT[posProp(x.id)?.pos] || '' }, { titulo: 'registrado_por', valor: x => posProp(x.id)?.autor || '' }, { titulo: 'nota', valor: x => posProp(x.id)?.nota || '' }], todasProposicoes());
+  desenhar();
+}
+
+// ---------- PAUTA ----------
+function vPauta(arg) {
+  const lista = sessoesTodas();
+  const sel = lista.find(x => x.id === arg) || lista[0];
+  const MES = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
+  const quando = x => { const d = new Date(x.data + 'T12:00:00'); return `${['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'][d.getDay()]}, ${d.getDate()} ${MES[d.getMonth()]}${x.hora ? ', ' + x.hora : ''}`; };
+  $view.innerHTML = `
+<div class="head"><div><div class="contexto">${D.T.nome}. Pauta publicada nas próximas três semanas${D.casa === 'camara' ? ', no plenário e nas comissões acompanhadas' : ''}, mais as sessões cadastradas pela equipe.</div><h1>Pauta</h1></div>
+<button class="btn ouro" id="novaSessao">Cadastrar sessão</button></div>
+<form class="pnl" id="formSessao" hidden>
+<h2>Cadastrar sessão</h2><div class="sub">Use quando a ordem do dia sair antes de aparecer nos dados abertos. Digite as proposições uma por linha, no formato PL 2159/2021.</div>
+<div class="filters" style="margin-top:12px"><label class="field">Data<input type="date" id="sData" required></label><label class="field" style="flex:1 1 260px">Título<input type="text" id="sTit" placeholder="Sessão deliberativa extraordinária"></label></div>
+<label class="field" style="margin-top:10px">Proposições<textarea id="sItens" placeholder="PL 2159/2021&#10;PLP 22/2025"></textarea></label>
+<div style="display:flex;gap:8px;margin-top:12px"><button class="btn pri" type="submit">Salvar sessão</button><button class="btn" type="button" id="sCancela">Cancelar</button></div></form>
+${lista.length ? `<div class="pauta">
+<nav class="lista-sessoes" aria-label="Sessões">${lista.map(x => { const sem = x.itens.filter(i => !posProp(i.chave)).length; return `<a href="#/pauta/${encodeURIComponent(x.id)}" class="${x === sel ? 'on' : ''}"><div style="font-weight:600">${quando(x)}</div><div class="muted" style="font-size:13px">${esc(x.orgao === 'PLEN' ? 'Plenário' : x.orgao)} · ${x.itens.length} itens${sem ? ` · <span style="color:var(--con-d)">${sem} sem posição</span>` : ''}${x.manual ? ' · cadastrada' : ''}</div></a>`; }).join('')}</nav>
+<div style="display:flex;flex-direction:column;gap:14px">
+<div class="pnl-h"><div><h2>${esc(sel.titulo)}</h2><div class="sub">${quando(sel)} · ${esc(sel.orgao === 'PLEN' ? 'Plenário' : sel.orgao)}${sel.manual ? ` · cadastrada por ${esc(sel.autor || 'equipe')}` : ''}</div></div>${sel.manual && POS.logado() ? '<button class="btn peq" id="delSessao">Remover sessão</button>' : ''}</div>
+${sel.itens.map((it, i) => itemPauta(it, i)).join('')}
+</div></div>` : '<div class="pnl empty">Nenhuma sessão com pauta publicada. Quando a ordem do dia sair, cadastre a sessão aqui.</div>'}`;
+  ligarPosicoes(document.getElementById('view'));
+  document.querySelectorAll('[data-prever]').forEach(b => b.onclick = () => { const o = posProp(b.dataset.prever); location.hash = `#/previsao?fpa=${o?.pos === 'contraria' ? -1 : o?.pos === 'favoravel' ? 1 : 0}&rotulo=${encodeURIComponent(b.dataset.rotulo)}`; });
+  document.querySelectorAll('form[data-dest]').forEach(f => f.onsubmit = async e => {
+    e.preventDefault(); if (!POS.logado()) { abrirLogin(); return; }
+    const pos = f.querySelector('select').value;
+    try { D.pos = await POS.salvar(D.casa, { tipo: 'destaque', chave: f.dataset.dest, texto: f.querySelector('[name=texto]').value, bancada: f.querySelector('[name=bancada]').value, pos }); render(); } catch (er) { alert(er.message); }
+  });
+  document.querySelectorAll('[data-deldest]').forEach(b => b.onclick = async () => { if (!POS.logado()) return abrirLogin(); const [ch, id] = b.dataset.deldest.split('|'); D.pos = await POS.salvar(D.casa, { tipo: 'destaque', chave: ch, remover: id }); render(); });
+  document.querySelectorAll('[data-destauto]').forEach(g => g.querySelectorAll('button').forEach(b => b.onclick = async () => {
+    if (!POS.logado()) return abrirLogin(); const [ch, id, rot] = g.dataset.destauto.split('|');
+    D.pos = await POS.salvar(D.casa, { tipo: 'destaque', chave: ch, id, texto: rot, bancada: '', pos: b.dataset.v }); render();
+  }));
+  const form = document.getElementById('formSessao');
+  document.getElementById('novaSessao').onclick = () => { if (!POS.logado()) return abrirLogin(); form.hidden = false; document.getElementById('sData').focus(); };
+  document.getElementById('sCancela').onclick = () => { form.hidden = true; };
+  form.onsubmit = async e => {
+    e.preventDefault();
+    const conhecidas = todasProposicoes();
+    const itens = document.getElementById('sItens').value.split(/\n+/).map(l => l.trim()).filter(Boolean).map(l => {
+      const k = norm(l).replace(/\s+/g, ' '); const p = conhecidas.find(x => norm(x.rotulo).replace(/\s+/g, ' ') === k);
+      return p ? { chave: p.id, rotulo: p.rotulo, ementa: p.ementa } : { chave: l.toUpperCase().replace(/[^A-Z0-9]+/g, '-'), rotulo: l.toUpperCase(), ementa: '' };
+    });
+    const data = document.getElementById('sData').value, chave = data + '-' + Math.random().toString(36).slice(2, 6);
+    try { D.pos = await POS.salvar(D.casa, { tipo: 'sessao', chave, data, titulo: document.getElementById('sTit').value || 'Sessão deliberativa', itens }); location.hash = '#/pauta/m-' + chave; } catch (er) { alert(er.message); }
+  };
+  document.getElementById('delSessao')?.addEventListener('click', async () => { if (!confirm('Remover esta sessão cadastrada?')) return; D.pos = await POS.salvar(D.casa, { tipo: 'sessao', chave: sel.chaveManual, remover: true }); location.hash = '#/pauta'; });
+}
+
+function itemPauta(it, i) {
+  const o = posProp(it.chave), dests = D.pos?.destaques?.[it.chave] || [];
+  const doAuto = id => dests.find(x => x.id === id);
+  const manuais = dests.filter(x => !(it.destaques || []).some(a => a.id === x.id));
+  const segSN = (atual, attrs) => `<div class="pos-seg" ${attrs} ${POS.logado() ? '' : 'aria-disabled="true"'}>${[['S', 'FPA vota Sim', 'fav'], ['N', 'FPA vota Não', 'con']].map(([v, t, c]) => `<button type="button" data-v="${v}" class="${c} ${atual === v ? 'on' : ''}">${t}</button>`).join('')}</div>`;
+  return `<article class="item">
+<div class="item-h"><div><div style="display:flex;gap:8px;align-items:baseline;flex-wrap:wrap"><span class="num muted">${i + 1}</span><h3 style="font-size:18px">${esc(it.rotulo)}</h3>${it.regime ? `<span class="chip n">${esc(it.regime)}</span>` : ''}</div>
+<div class="ementa" style="margin-top:4px">${esc(it.ementa || 'Ementa não informada')}</div>${it.relator ? `<div class="quem" style="font-size:12.5px">Relator: ${esc(it.relator)}</div>` : ''}</div>
+<div style="display:flex;flex-direction:column;align-items:flex-end;gap:6px">${posSeg('prop', it.chave, o?.pos, { rotulo: it.rotulo, ementa: it.ementa })}${quem(o)}<button class="btn peq" data-prever="${esc(it.chave)}" data-rotulo="${esc(it.rotulo)}">Prever placar</button></div></div>
+<div class="destaques"><div style="font-weight:600;font-size:13.5px">Destaques e emendas</div>
+${(it.destaques || []).map(d => `<div class="dest"><span>${esc(d.rotulo)} <span class="muted">${esc(d.ementa.slice(0, 140))}</span></span>${segSN(doAuto(d.id)?.pos, `data-destauto="${esc(it.chave)}|${esc(d.id)}|${esc(d.rotulo)}"`)}</div>`).join('')}
+${manuais.map(d => `<div class="dest"><span><b>${esc(d.bancada || 'Destaque')}</b> ${esc(d.texto || '')} <span class="quem">${esc(d.autor)}</span></span><span style="display:flex;gap:8px;align-items:center"><span class="chip ${d.pos === 'S' ? 'fav' : 'con'}">${d.pos === 'S' ? 'FPA vota Sim' : 'FPA vota Não'}</span>${POS.logado() ? `<button class="btn peq" data-deldest="${esc(it.chave)}|${esc(d.id)}">Remover</button>` : ''}</span></div>`).join('')}
+${!(it.destaques || []).length && !manuais.length ? '<div class="muted" style="font-size:13px">Nenhum destaque registrado.</div>' : ''}
+${POS.logado() ? `<details><summary style="cursor:pointer;font-size:13.5px;color:var(--mata3);font-weight:600">Adicionar destaque</summary><form class="filters" style="margin-top:10px" data-dest="${esc(it.chave)}"><label class="field" style="flex:0 1 160px">Bancada<input type="text" name="bancada" placeholder="PT"></label><label class="field" style="flex:1 1 240px">Destaque<input type="text" name="texto" placeholder="Supressão do art. 3º" required></label><label class="field">Voto da FPA<select><option value="S">Sim</option><option value="N">Não</option></select></label><button class="btn peq" type="submit">Adicionar destaque</button></form></details>` : ''}
+</div></article>`;
+}
+
 // ---------- METODOLOGIA ----------
 function vMetodologia() {
   const m = D.meta, sen = D.casa === 'senado';
@@ -514,14 +714,13 @@ Quóruns: maioria absoluta de ${D.T.absoluta} e três quintos de ${D.T.pec}. Qua
 }
 
 // ---------- roteador ----------
-const VIEWS = { orientacoes: vOrientacoes, '': vPainel, votacoes: vVotacoes, votacao: vVotacao, partidos: vPartidos, deputados: vDeputados, deputado: vDeputado, comissoes: vComissoes, previsao: vPrevisao, metodologia: vMetodologia };
+const VIEWS = { proposicoes: vProposicoes, pauta: vPauta, orientacoes: vOrientacoes, '': vPainel, votacoes: vVotacoes, votacao: vVotacao, partidos: vPartidos, deputados: vDeputados, deputado: vDeputado, comissoes: vComissoes, previsao: vPrevisao, metodologia: vMetodologia };
 
 function render() {
   const { nome, arg } = rota();
   const base = nome.split('?')[0], a = arg.split('?')[0];
   const sec = { votacao: 'votacoes', deputado: 'deputados' }[base] ?? base;
   document.querySelectorAll('#navLinks a').forEach(x => x.classList.toggle('on', x.dataset.route === sec));
-  document.querySelector('.nav').classList.remove('open');
   try { (VIEWS[base] || vPainel)(a); }
   catch (e) { console.error(e); $view.innerHTML = `<div class="card empty">Erro ao montar a tela: ${esc(e.message)}</div>`; }
   window.scrollTo(0, 0);
@@ -533,29 +732,60 @@ function aplicarCasa() {
   document.querySelectorAll('[data-casa]').forEach(b => { const on = b.dataset.casa === D.casa; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); });
   const lk = document.querySelector('#navLinks a[data-route="deputados"]'); if (lk) lk.textContent = D.T.plural;
   document.getElementById('banner').innerHTML = D.meta.amostra ? '<div class="banner"><b>Dados de exemplo.</b> Nomes, partidos e votos desta versão são fictícios, gerados para teste. No Netlify, o build baixa os dados reais.</div>' : '';
-  document.getElementById('navFoot').innerHTML = `${D.T.nome} · dados abertos<br>Atualizado em ${new Date(D.meta.geradoEm).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' })}`;
+  document.getElementById('navFoot').textContent = `${D.T.nome}, dados abertos. Atualizado em ${new Date(D.meta.geradoEm).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' })}.`;
   document.title = `Radar FPA · ${D.T.curto}`;
+  atualizarLogin();
+}
+function atualizarLogin() {
+  const b = document.getElementById('btnLogin');
+  b.textContent = POS.logado() ? `${POS.nomeUsuario() || 'Equipe'} · sair` : 'Entrar para editar';
+  b.classList.toggle('logado', POS.logado());
+}
+function abrirLogin() {
+  const dlg = document.getElementById('dlgLogin'); document.getElementById('lgErro').hidden = true;
+  document.getElementById('lgNome').value = POS.nomeUsuario(); dlg.showModal();
 }
 
+async function carregarCasa(c) {
+  const novo = await loadAll(c);
+  novo.pos = await POS.carregar(c);
+  return novo;
+}
 async function trocarCasa(nova) {
   if (nova === D?.casa) return;
   try {
-    const novo = await loadAll(nova);
-    D = novo; casa = nova; try { localStorage.setItem('radar-casa', nova); } catch {}
+    D = await carregarCasa(nova); casa = nova; try { localStorage.setItem('radar-casa', nova); } catch {}
     aplicarCasa();
-    const { nome } = rota(); const base = nome.split('?')[0];
-    if (base === 'votacao' || base === 'deputado') location.hash = base === 'votacao' ? '#/votacoes' : '#/deputados'; else render();
-  } catch (e) {
-    alert(`Os dados do ${nova === 'senado' ? 'Senado' : 'Câmara'} não estão disponíveis nesta atualização.`);
-  }
+    const base = rota().nome.split('?')[0];
+    if (base === 'votacao' || base === 'deputado') location.hash = base === 'votacao' ? '#/votacoes' : '#/deputados';
+    else if (base === 'pauta') location.hash = '#/pauta'; else render();
+  } catch (e) { alert(`Os dados do ${nova === 'senado' ? 'Senado' : 'Câmara'} não estão disponíveis nesta atualização.`); }
+}
+
+// dica flutuante para gráficos (data-tip)
+function ligarDicas() {
+  const tip = document.getElementById('tip');
+  const mostrar = (el, x, y) => { tip.textContent = el.dataset.tip; tip.hidden = false; const w = tip.offsetWidth, h = tip.offsetHeight; tip.style.left = Math.min(innerWidth - w - 8, x + 14) + 'px'; tip.style.top = Math.max(8, y - h - 12) + 'px'; };
+  document.addEventListener('mousemove', e => { const el = e.target.closest?.('[data-tip]'); if (el) mostrar(el, e.clientX, e.clientY); else tip.hidden = true; });
+  document.addEventListener('focusin', e => { const el = e.target.closest?.('[data-tip]'); if (el) { const r = el.getBoundingClientRect(); mostrar(el, r.left, r.top); } });
+  document.addEventListener('focusout', () => { tip.hidden = true; });
 }
 
 async function iniciar() {
-  document.getElementById('menuBtn').onclick = e => { const n = document.querySelector('.nav'); n.classList.toggle('open'); e.currentTarget.setAttribute('aria-expanded', n.classList.contains('open')); };
+  ligarDicas();
   document.querySelectorAll('[data-casa]').forEach(b => b.onclick = () => trocarCasa(b.dataset.casa));
-  try { D = await loadAll(casa); }
+  document.getElementById('btnLogin').onclick = () => { if (POS.logado()) { POS.sair(); atualizarLogin(); render(); } else abrirLogin(); };
+  document.getElementById('fLogin').addEventListener('submit', async e => {
+    if (e.submitter?.value !== 'ok') return;
+    e.preventDefault();
+    const err = document.getElementById('lgErro');
+    const r = await POS.entrar(document.getElementById('lgNome').value.trim(), document.getElementById('lgSenha').value);
+    if (!r.ok) { err.textContent = r.erro; err.hidden = false; return; }
+    document.getElementById('lgSenha').value = ''; document.getElementById('dlgLogin').close(); atualizarLogin(); render();
+  });
+  try { D = await carregarCasa(casa); }
   catch (e) {
-    try { D = await loadAll('camara'); casa = 'camara'; }
+    try { D = await carregarCasa('camara'); casa = 'camara'; }
     catch (e2) { $view.innerHTML = `<div class="card empty">Não foi possível carregar os dados (${esc(e2.message)}). Rode <code>npm run build</code> para gerar a pasta public/data.</div>`; return; }
   }
   aplicarCasa();

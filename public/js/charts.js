@@ -18,16 +18,17 @@ export function hemiciclo(assentos, rotulo = '') {
   const circ = assentos.map((s, i) => {
     const p = pos[i];
     const x = (330 + p.r * Math.cos(p.a)).toFixed(1), y = (330 - p.r * Math.sin(p.a)).toFixed(1);
-    return `<circle cx="${x}" cy="${y}" r="${raio.toFixed(1)}" fill="${s.cor}" stroke="${s.borda || s.cor}" stroke-width="1.2"><title>${esc(s.titulo)}</title></circle>`;
+    const c = `<circle cx="${x}" cy="${y}" r="${raio.toFixed(1)}" fill="${s.cor}" stroke="${s.borda || s.cor}" stroke-width="1.2" data-tip="${esc(s.titulo)}"></circle>`;
+    return s.href ? `<a href="${esc(s.href)}" aria-label="${esc(s.titulo)}">${c}</a>` : c;
   }).join('');
-  return `<svg viewBox="0 0 660 345" role="img" aria-label="${esc(rotulo || 'Hemiciclo')}" style="width:100%;height:auto">${circ}<text x="330" y="305" text-anchor="middle" font-size="15" fill="#55635B" font-family="Inter,sans-serif">${n} cadeiras</text></svg>`;
+  return `<svg viewBox="0 0 660 345" role="img" aria-label="${esc(rotulo || 'Hemiciclo')}" style="width:100%;height:auto">${circ}${rotulo === false ? '' : `<text x="330" y="305" text-anchor="middle" font-size="15" fill="#4E5B53" font-family="IBM Plex Sans,sans-serif">${n} cadeiras</text>`}</svg>`;
 }
 
 // pontos: [{x 0-100, y 0-100, r, rotulo, cor, titulo}]
 export function dispersao(pontos, { eixoX, eixoY, quadrantes = [] } = {}) {
   const X = v => 60 + v / 100 * 560, Y = v => 330 - v / 100 * 310;
   const q = quadrantes.map(([t, x, y, a]) => `<text x="${x}" y="${y}" font-size="12" fill="#55635B" text-anchor="${a}">${esc(t)}</text>`).join('');
-  const pts = pontos.map(p => `<g><title>${esc(p.titulo)}</title><circle cx="${X(p.x).toFixed(1)}" cy="${Y(p.y).toFixed(1)}" r="${p.r.toFixed(1)}" fill="${p.cor}" fill-opacity=".18" stroke="${p.cor}" stroke-width="1.5"/><text x="${X(p.x).toFixed(1)}" y="${(Y(p.y) + 4.5).toFixed(1)}" font-size="13" font-weight="600" fill="#13201A" text-anchor="middle">${esc(p.rotulo)}</text></g>`).join('');
+  const pts = pontos.map(p => `<g data-tip="${esc(p.titulo)}"><circle cx="${X(p.x).toFixed(1)}" cy="${Y(p.y).toFixed(1)}" r="${p.r.toFixed(1)}" fill="${p.cor}" fill-opacity=".18" stroke="${p.cor}" stroke-width="1.5"/><text x="${X(p.x).toFixed(1)}" y="${(Y(p.y) + 4.5).toFixed(1)}" font-size="13" font-weight="600" fill="#13201A" text-anchor="middle">${esc(p.rotulo)}</text></g>`).join('');
   return `<svg viewBox="0 0 640 380" role="img" aria-label="${esc(eixoX + ' por ' + eixoY)}" style="width:100%;height:auto;font-family:Inter,sans-serif">
 <rect x="60" y="20" width="560" height="310" fill="none" stroke="#E1E5DE"/>
 <line x1="340" y1="20" x2="340" y2="330" stroke="#E1E5DE" stroke-dasharray="4 4"/><line x1="60" y1="175" x2="620" y2="175" stroke="#E1E5DE" stroke-dasharray="4 4"/>
