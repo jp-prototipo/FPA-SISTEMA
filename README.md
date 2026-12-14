@@ -93,3 +93,11 @@ Depois de alterar a configuração, faça commit: o Netlify refaz o build sozinh
 - Notas taquigráficas das comissões da Câmara na nuvem de palavras.
 - Classificação de temas com modelo de linguagem (opcional, com chave de API).
 - Perfis de acesso individuais e termômetro qualitativo da equipe.
+
+## Relatório de previsão em PDF
+
+Na aba **Previsão**, escolha o projeto (ou clique em uma proposição na aba Proposições), ajuste as orientações e clique em **Exportar PDF**. Na janela de impressão, escolha **Salvar como PDF**. O relatório traz o projeto, um resumo, o gráfico de cadeiras, a contagem por partido e a lista de parlamentares com a chance de Sim e Não e o motivo de cada previsão.
+
+## Senadores da FPA
+
+A lista fica em `config/fpa-senadores.json`. Os nomes são comparados com o nome parlamentar do Senado aceitando pequenas diferenças de grafia. O log do build mostra os nomes que não encontraram senador em exercício.

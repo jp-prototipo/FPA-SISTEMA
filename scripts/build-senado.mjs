@@ -6,7 +6,7 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { analisar, classificarTexto, redesDe, temasDasFalas } from './lib/analise.mjs';
+import { analisar, classificarTexto, redesDe, temasDasFalas, nomeBate } from './lib/analise.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const OUT = path.join(ROOT, 'public', 'data');
@@ -53,7 +53,7 @@ const lista = await get('/senador/lista/atual.json');
 const atuais = new Map();
 for (const p of achar(lista, o => o.IdentificacaoParlamentar)) {
   const i = p.IdentificacaoParlamentar, id = Number(i.CodigoParlamentar);
-  if (id) atuais.set(id, { id, nome: i.NomeParlamentar, partido: i.SiglaPartidoParlamentar, uf: i.UfParlamentar, foto: i.UrlFotoParlamentar ? String(i.UrlFotoParlamentar).replace(/^http:/, 'https:') : null, bloco: i.Bloco?.NomeApelido || null });
+  if (id) atuais.set(id, { id, nome: i.NomeParlamentar, nomeCompleto: i.NomeCompletoParlamentar || null, partido: i.SiglaPartidoParlamentar, uf: i.UfParlamentar, foto: i.UrlFotoParlamentar ? String(i.UrlFotoParlamentar).replace(/^http:/, 'https:') : null, bloco: i.Bloco?.NomeApelido || null });
 }
 log(atuais.size, 'senadores em exercício');
 if (!atuais.size) { log('sem dados do Senado; nada gerado'); process.exit(0); }
@@ -80,8 +80,13 @@ const comissoes = (await pool(cfg.senadoComissoes || [], 3, async sigla => {
 
 const fpa = new Map();
 for (const c of listaFPA.codigos || []) fpa.set(Number(c), 'Membro');
-const nomesFPA = new Set((listaFPA.nomes || []).map(norm));
-for (const s of atuais.values()) if (nomesFPA.has(norm(s.nome))) fpa.set(s.id, 'Membro');
+const naoAchados = [];
+for (const procurado of listaFPA.nomes || []) {
+  const achados = [...atuais.values()].filter(s => norm(s.nome) === norm(procurado) || nomeBate(procurado, s.nome) || (s.nomeCompleto && nomeBate(procurado, s.nomeCompleto)));
+  const alvo = achados.length === 1 ? achados : achados.filter(s => norm(s.nome) === norm(procurado));
+  if (alvo.length) for (const s of alvo) fpa.set(s.id, 'Membro'); else naoAchados.push(procurado);
+}
+if (naoAchados.length) log('FPA no Senado: nomes da lista sem senador em exercício correspondente:', naoAchados.join(', '));
 let fonteFPA = fpa.size ? 'config/fpa-senadores.json' : null;
 if (!fpa.size) {
   const f = colegiados.find(x => /frente/.test(norm(x.Nome)) && /agropecu/.test(norm(x.Nome)));

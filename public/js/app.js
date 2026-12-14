@@ -482,16 +482,25 @@ function vComissoes() {
 function vPrevisao() {
   const partidos = D.partidos.filter(p => p.sigla).map(p => p.sigla);
   const pq = params();
-  const st = { cat: 'Agro e abastecimento', universo: 'PLEN', quorum: 'simples', aus: 10, c: { GOV: 0, OPOS: 0, MAI: 0, MIN: 0, FPA: pq.has('fpa') ? Number(pq.get('fpa')) : 1, partidos: {} } };
+  const props = todasProposicoes();
+  const prop = pq.get('prop') ? props.find(x => String(x.id) === pq.get('prop')) || { id: pq.get('prop'), rotulo: pq.get('rotulo') || pq.get('prop'), ementa: '', temas: [], cats: [] } : null;
+  const posP = prop ? posProp(prop.id)?.pos : null;
+  const fpaIni = pq.has('fpa') ? Number(pq.get('fpa')) : posP === 'favoravel' ? 1 : posP === 'contraria' ? -1 : prop ? 0 : 1;
+  const st = { cat: prop?.cats?.[0] || 'Agro e abastecimento', universo: 'PLEN', quorum: /^PEC/i.test(prop?.rotulo || '') ? String(D.T.pec) : /^PLP/i.test(prop?.rotulo || '') ? String(D.T.absoluta) : 'simples', aus: 10, c: { GOV: 0, OPOS: 0, MAI: 0, MIN: 0, FPA: fpaIni, partidos: {} } };
   if (!(D.meta.categorias || []).includes(st.cat)) st.cat = '';
+  const rotulo = prop?.rotulo || pq.get('rotulo') || '';
   const q = D.meta.modelo?.qualidade;
   const segOri = k => `<div class="seg-ori" data-k="${k}">${[[1, 'Sim', ''], [-1, 'Não', 'nao'], [0, 'Não orienta', 'lib']].map(([v, t, c]) => `<button type="button" data-v="${v}" class="${c}">${t}</button>`).join('')}</div>`;
   $view.innerHTML = `
-<div class="head"><div><div class="eyebrow">${pq.get('rotulo') ? `Simulando ${esc(pq.get('rotulo'))}. ` : ''}O modelo aprende quanto cada ${D.T.singMin} segue Governo, Oposição, Maioria, Minoria, partido e FPA.</div><h1>Previsão de placar</h1></div><button class="btn" id="exp">Exportar previsões</button></div>
+<div class="head"><div><div class="eyebrow">O modelo aprende quanto cada ${D.T.singMin} segue Governo, Oposição, Maioria, Minoria, partido e FPA.</div><h1>Previsão de placar</h1></div><div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn ouro" id="pdf">Exportar PDF</button><button class="btn" id="exp">Exportar planilha</button></div></div>
+<section class="card proj"><div class="filters" style="margin:0;padding:0;border:0;background:none;box-shadow:none">
+<label class="field" style="flex:1 1 320px">Projeto<input type="search" id="pProj" list="pProjL" placeholder="Digite o número, ex.: PL 2159/2021" value="${esc(rotulo)}"><datalist id="pProjL">${props.slice(0, 600).map(x => `<option value="${esc(x.rotulo)}">${esc((x.ementa || '').slice(0, 90))}</option>`).join('')}</datalist></label></div>
+${prop ? `<div style="margin-top:10px"><div style="font-family:var(--disp);font-size:20px;font-weight:700">${esc(prop.rotulo)} ${posP ? `<span class="chip ${posP === 'favoravel' ? 'g' : posP === 'contraria' ? 'rd' : 'n'}">FPA ${esc(POS.POS_TXT[posP])}</span>` : '<span class="chip n">sem posição da FPA registrada</span>'}</div>
+<p style="margin:6px 0 0;max-width:80ch">${esc(prop.ementa || 'Ementa não disponível.')}</p><div class="sub" style="margin-top:4px">${esc([(prop.temas || []).join(', '), prop.ultima ? 'última votação em ' + dataBR(prop.ultima.data) : 'ainda não votada'].filter(Boolean).join(' · '))}</div></div>` : '<div class="sub" style="margin-top:6px">Escolha um projeto para preencher tema, quórum e posição da FPA automaticamente, ou simule um cenário livre.</div>'}</section>
 <div class="filters card">
 <label class="field">Tema da matéria<select id="pC"><option value="">Sem tema específico</option>${opts(D.meta.categorias || [], st.cat)}</select></label>
 <label class="field">Onde<select id="pU"><option value="PLEN">Plenário</option>${opts(D.comissoes.map(c => [c.sigla, c.sigla]))}</select></label>
-<label class="field">Quórum de aprovação<select id="pQ">${opts([['simples', 'Maioria dos presentes'], [String(D.T.absoluta), `Maioria absoluta (${D.T.absoluta})`], [String(D.T.pec), `Três quintos, PEC (${D.T.pec})`]])}</select></label>
+<label class="field">Quórum de aprovação<select id="pQ">${opts([['simples', 'Maioria dos presentes'], [String(D.T.absoluta), `Maioria absoluta (${D.T.absoluta})`], [String(D.T.pec), `Três quintos, PEC (${D.T.pec})`]], st.quorum)}</select></label>
 <label class="field" style="flex:1 1 200px">Ausências previstas: <span id="pAusV">10%</span><input type="range" id="pAus" min="0" max="40" step="1" value="10"></label>
 </div>
 <div class="cols">
@@ -508,7 +517,7 @@ ${q ? `<div style="margin-top:14px;padding:12px;border-radius:10px;background:va
 </section>
 </div>
 <section class="card flush"><div class="card-h"><div><h2>Indecisos</h2><div class="sub" id="indSub"></div></div></div><div id="tI"></div></section>`;
-  let ultimo = [];
+  let ultimo = [], res = null;
   const desenharPartidos = () => {
     document.getElementById('partidosOri').innerHTML = partidos.map(sg => {
       const pS = probPartido(D, sg, st.c), ov = st.c.partidos[sg] ?? '';
@@ -528,6 +537,7 @@ ${q ? `<div style="margin-top:14px;padding:12px;border-radius:10px;background:va
     if (st.quorum === 'simples' || st.universo !== 'PLEN') { chance = 1 - phi(-dM / Math.sqrt(Math.max(dV, 1e-6))); nec = `maioria dos presentes · previsão de ${Math.round(muN)} Não`; }
     else { const k = Number(st.quorum); chance = 1 - phi((k - 0.5 - mu) / Math.sqrt(Math.max(va, 1e-6))); nec = `precisa de ${k} · ${mu >= k ? 'sobram' : 'faltam'} ${Math.abs(k - Math.round(mu))}`; }
     const sd = Math.sqrt(va), pc = Math.round(chance * 100);
+    res = { mu, muN, sd, N, pc, nec, faixa: [Math.max(0, Math.round(mu - 1.2816 * sd)), Math.min(N, Math.round(mu + 1.2816 * sd))] };
     document.getElementById('rSim').textContent = Math.round(mu);
     document.getElementById('rFaixa').textContent = `faixa provável de ${Math.max(0, Math.round(mu - 1.2816 * sd))} a ${Math.min(N, Math.round(mu + 1.2816 * sd))} · ${N} membros`;
     const rc = document.getElementById('rChance'); rc.textContent = pc + '%'; rc.style.color = '#13201A';
@@ -559,9 +569,58 @@ ${q ? `<div style="margin-top:14px;padding:12px;border-radius:10px;background:va
   on('pU', 'change', e => { st.universo = e.target.value; calc(); });
   on('pQ', 'change', e => { st.quorum = e.target.value; calc(); });
   on('pAus', 'input', e => { st.aus = +e.target.value; document.getElementById('pAusV').textContent = st.aus + '%'; calc(); });
+  on('pProj', 'change', e => { const v = norm(e.target.value).replace(/\s+/g, ' '); const x = props.find(y => norm(y.rotulo).replace(/\s+/g, ' ') === v); if (x) location.hash = linkPrev(x.id); });
+  on('pdf', 'click', () => exportarPrevisaoPDF({ prop, rotulo, posP, st, res, linhas: ultimo }));
   on('exp', 'click', () => baixarCSV('previsao.csv', [{ titulo: D.T.singMin, valor: l => l.d.nome }, { titulo: 'partido', valor: l => l.d.partido }, { titulo: 'uf', valor: l => l.d.uf },
-    { titulo: 'chance_sim', valor: l => Math.round(l.p * 100) }, { titulo: 'chance_presenca', valor: l => Math.round(l.q * 100) }, { titulo: 'membro_fpa', valor: l => (l.d.fpa ? 'sim' : 'não') }], ultimo));
+    { titulo: 'chance_sim', valor: l => Math.round(l.p * 100) }, { titulo: 'chance_presenca', valor: l => Math.round(l.q * 100) }, { titulo: 'membro_fpa', valor: l => (l.d.fpa ? 'sim' : 'não') }, { titulo: 'por_que', valor: l => porQue(l, st) }], ultimo));
   calc();
+}
+
+// explica em palavras o que mais pesa na previsão de um parlamentar
+const ART = { GOV: 'o Governo', OPOS: 'a Oposição', MAI: 'a Maioria', MIN: 'a Minoria', FPA: 'a FPA' };
+function porQue(l, st) {
+  const d = l.d, w = d.w || D.meta.modelo?.geral || [], ori = { GOV: st.c.GOV, OPOS: st.c.OPOS, MAI: st.c.MAI, MIN: st.c.MIN, PART: l.part, FPA: st.c.FPA };
+  const sn = v => (v > 0 ? 'Sim' : 'Não');
+  const frases = l.contrib.filter(([, v]) => Math.abs(v) >= 0.15).sort((a, b) => Math.abs(b[1]) - Math.abs(a[1])).slice(0, 3).map(([k, v]) => {
+    if (k === 'TEMA') return v > 0 ? `em ${st.cat.toLowerCase()} vota mais a favor do que costuma` : `em ${st.cat.toLowerCase()} tende a votar contra`;
+    const peso = w[FONTES.indexOf(k) + 1] || 0, f = d.fontes?.[k]?.[0], quem = k === 'PART' ? `o ${d.partido}` : ART[k];
+    const oriTxt = k === 'PART' && st.c.partidos?.[d.partido] in { '': 1, undefined: 1 } ? `orientação provável ${sn(ori[k])}` : `orienta ${sn(ori[k])}`;
+    return peso >= 0 ? `segue ${quem}${f != null ? ` em ${f}% das votações` : ''} (${oriTxt})` : `costuma votar contra ${quem}${f != null ? ` (concorda em ${f}%)` : ''}, que ${oriTxt}`;
+  });
+  if (d.fpa && st.c.FPA && !l.contrib.some(([k, v]) => k === 'FPA' && Math.abs(v) >= 0.15)) frases.push('membro da FPA');
+  if (l.q < 0.5) frases.push(`presença baixa (${d.presGeral ?? '–'}%), pode faltar`);
+  const t = frases.join('; ') || 'sem fator forte; previsão pelo histórico geral';
+  return t[0].toUpperCase() + t.slice(1) + '.';
+}
+const ORI_TXT = v => (v > 0 ? 'Sim' : v < 0 ? 'Não' : 'não orienta');
+function exportarPrevisaoPDF({ prop, rotulo, posP, st, res, linhas }) {
+  if (!res) return;
+  const fpa = st.c.FPA, hoje = new Date().toLocaleDateString('pt-BR');
+  const voto = p => (p >= 0.65 ? 'Sim' : p <= 0.35 ? 'Não' : 'Indeciso');
+  const ord = [...linhas].sort((a, b) => (fpa < 0 ? a.p - b.p : b.p - a.p) || a.d.nome.localeCompare(b.d.nome));
+  const cont = { Sim: 0, Não: 0, Indeciso: 0 }; for (const l of linhas) cont[voto(l.p)]++;
+  const porPart = new Map(); for (const l of linhas) { const k = l.d.partido || '–'; const o = porPart.get(k) || { n: 0, Sim: 0, Não: 0, Indeciso: 0 }; o.n++; o[voto(l.p)]++; porPart.set(k, o); }
+  const pF = fpa > 0 ? res.pc : fpa < 0 ? 100 - res.pc : null;
+  const onde = st.universo === 'PLEN' ? 'Plenário' : st.universo;
+  const quorum = st.quorum === 'simples' ? 'maioria dos presentes' : st.quorum === String(D.T.pec) ? `três quintos (${D.T.pec} votos)` : `maioria absoluta (${D.T.absoluta} votos)`;
+  const cenario = ['FPA', 'GOV', 'OPOS', 'MAI', 'MIN'].map(k => `${FONTE_NOME[k]}: <b>${ORI_TXT(st.c[k])}</b>`).join(' · ');
+  const resumo = `${fpa ? `Com a FPA orientando <b>${fpa > 0 ? 'Sim' : 'Não'}</b>, o` : 'O'} modelo prevê <b>${Math.round(res.mu)} votos Sim</b> (faixa provável de ${res.faixa[0]} a ${res.faixa[1]}) e cerca de <b>${Math.round(res.muN)} Não</b> entre ${res.N} ${D.T.pluralMin}, com ${st.aus}% de ausências previstas. A chance de aprovação é de <b>${res.pc}%</b>, considerando quórum de ${quorum}.${pF != null ? ` A chance de vitória da posição da FPA é de <b>${pF}%</b>.` : ''} ${cont.Indeciso} ${D.T.pluralMin} estão indecisos (entre 35% e 65%).`;
+  const el = document.getElementById('relatorio') || document.body.appendChild(Object.assign(document.createElement('div'), { id: 'relatorio' }));
+  el.innerHTML = `<header class="rel-cab"><div><div class="rel-marca">Radar FPA · ${esc(D.T.nome)}</div><h1>${esc(rotulo || 'Cenário de votação')}</h1></div><div class="rel-data">Previsão gerada em ${hoje}</div></header>
+${prop?.ementa ? `<p class="rel-ementa">${esc(prop.ementa)}</p>` : ''}
+<div class="rel-meta">${[posP ? `Posição da FPA: <b>${esc(POS.POS_TXT[posP])}</b>` : '', st.cat ? `Tema: ${esc(st.cat)}` : '', `Onde: ${esc(onde)}`, prop?.ultima ? `Última votação: ${dataBR(prop.ultima.data)}` : ''].filter(Boolean).join(' · ')}</div>
+<h2>Resumo</h2><p>${resumo}</p><p class="rel-cen">Orientações consideradas: ${cenario}</p>
+<div class="rel-num"><div><b>${Math.round(res.mu)}</b><span>votos Sim previstos</span></div><div><b>${Math.round(res.muN)}</b><span>votos Não previstos</span></div><div><b>${res.pc}%</b><span>chance de aprovação</span></div>${pF != null ? `<div><b>${pF}%</b><span>chance de vitória da FPA</span></div>` : ''}</div>
+<h2>Cadeiras</h2><div class="rel-hemi">${document.getElementById('rHemi').innerHTML}</div><div class="legend">${document.getElementById('rLeg').innerHTML}</div>
+<h2>Por partido</h2><table class="rel-t"><thead><tr><th>Partido</th><th>Membros</th><th>Provável Sim</th><th>Indecisos</th><th>Provável Não</th></tr></thead><tbody>${[...porPart].sort((a, b) => b[1].n - a[1].n).map(([k, o]) => `<tr><td>${esc(k)}</td><td>${o.n}</td><td>${o.Sim}</td><td>${o.Indeciso}</td><td>${o.Não}</td></tr>`).join('')}</tbody></table>
+<h2 class="rel-quebra">${D.T.plural} e probabilidade de voto</h2><p class="rel-nota">Ordenado ${fpa ? 'do mais provável a votar com a FPA ao menos provável' : 'da maior para a menor chance de votar Sim'}. “Por quê” resume os fatores que mais pesam no modelo para cada ${D.T.singMin}: quanto ele segue cada orientação no histórico de votações e seu comportamento no tema.</p>
+<table class="rel-t rel-lista"><thead><tr><th>${D.T.sing}</th><th>Partido</th><th>Sim</th><th>Não</th><th>Voto provável</th><th>Por quê</th></tr></thead><tbody>${ord.map(l => { const v = voto(l.p); return `<tr><td><b>${esc(l.d.nome)}</b>${l.d.fpa ? ' <span class="rel-fpa">FPA</span>' : ''}</td><td>${esc(l.d.partido)}-${esc(l.d.uf)}</td><td>${Math.round(l.p * 100)}%</td><td>${100 - Math.round(l.p * 100)}%</td><td class="rel-v ${v === 'Sim' ? 's' : v === 'Não' ? 'n' : ''}">${v}</td><td>${esc(porQue(l, st))}</td></tr>`; }).join('')}</tbody></table>
+<p class="rel-nota">Previsão estatística a partir das votações nominais desde ${D.meta.anos[0]}${D.meta.modelo?.qualidade ? `; em teste com votações posteriores ao treino, o modelo acertou ${D.meta.modelo.qualidade.acerto}% dos votos individuais` : ''}. É uma estimativa de apoio à articulação, não um resultado garantido.</p>`;
+  const tituloAnt = document.title; document.title = `Previsao ${(rotulo || 'cenario').replace(/[^A-Za-z0-9 ]+/g, ' ').trim()}`;
+  document.body.classList.add('imprimindo');
+  const fim = () => { document.body.classList.remove('imprimindo'); document.title = tituloAnt; window.removeEventListener('afterprint', fim); };
+  window.addEventListener('afterprint', fim);
+  setTimeout(() => window.print(), 50);
 }
 
 // ---------- ORIENTAÇÕES POR TEMA ----------
@@ -602,6 +661,8 @@ ${fontes.map(f => `<tr><th scope="row" style="text-align:left;font-size:14px;col
   desenhar();
 }
 
+const linkPrev = id => '#/previsao?prop=' + encodeURIComponent(id);
+
 // ---------- PROPOSIÇÕES ----------
 function vProposicoes() {
   const p = params();
@@ -640,8 +701,8 @@ ${POS.ehLocal() ? '<p class="aviso">Modo de demonstração: fora do Netlify, as 
       if (st.tema && !(x.temas || []).includes(st.tema)) return false; if (st.vot === 'com' && !x.votacoes) return false; if (st.vot === 'sem' && x.votacoes) return false;
       return !st.q || norm(x.rotulo + ' ' + x.ementa).includes(norm(st.q));
     });
-    tabela(document.getElementById('tP'), { linhas: ls, limite: 300, vazio: 'Nenhuma proposição com esses filtros.', colunas: [
-      { t: 'Proposição', v: x => x.rotulo, w: '42%', h: x => `<div style="font-weight:600">${esc(x.rotulo)}${naPauta.has(x.id) ? ' <span class="chip am">em pauta</span>' : ''}${x.manual ? ' <span class="chip n">adicionada</span>' : ''}</div><div class="ementa" style="font-size:13px">${esc(x.ementa)}</div>` },
+    tabela(document.getElementById('tP'), { linhas: ls, limite: 300, vazio: 'Nenhuma proposição com esses filtros.', clique: x => location.hash = linkPrev(x.id), colunas: [
+      { t: 'Proposição', v: x => x.rotulo, w: '42%', h: x => `<div style="font-weight:600"><a href="${linkPrev(x.id)}">${esc(x.rotulo)}</a>${naPauta.has(x.id) ? ' <span class="chip am">em pauta</span>' : ''}${x.manual ? ' <span class="chip n">adicionada</span>' : ''}</div><div class="ementa" style="font-size:13px">${esc(x.ementa)}</div><a class="btn peq" style="margin-top:8px" href="${linkPrev(x.id)}">Prever placar</a>` },
       { t: 'Tema', v: x => x.temas?.[0] || '', h: x => `<span style="font-size:13px">${esc((x.temas || []).join(', ') || '–')}</span>` },
       { t: 'Última votação', v: x => x.ultima?.data || '', h: x => (x.ultima ? `<a href="#/votacao/${encodeURIComponent(x.ultima.id)}">${dataBR(x.ultima.data)}</a><div>${chipRes(x.ultima)}</div>` : '<span class="muted">não votada</span>') },
       { t: 'Posição da FPA', v: x => posProp(x.id)?.pos || '', h: x => { const o = posProp(x.id); const nuc = !o && x.nucleo ? `<div class="quem">Núcleo votou <b>${x.nucleo.pos === 'S' ? 'Sim' : 'Não'}</b> no mérito em ${dataBR(x.nucleo.data)} (${x.nucleo.sim} a ${x.nucleo.nao})</div>` : ''; return posSeg('prop', x.id, o?.pos, { rotulo: x.rotulo, ementa: x.ementa }) + quem(o) + nuc; } }] });
@@ -690,7 +751,7 @@ ${lista.length ? `<div class="pauta">
 ${sel.itens.map((it, i) => itemPauta(it, i)).join('')}
 </div></div>` : '<div class="pnl empty">Nenhuma sessão com pauta publicada. Quando a ordem do dia sair, cadastre a sessão aqui.</div>'}`;
   ligarPosicoes(document.getElementById('view'));
-  document.querySelectorAll('[data-prever]').forEach(b => b.onclick = () => { const o = posProp(b.dataset.prever); location.hash = `#/previsao?fpa=${o?.pos === 'contraria' ? -1 : o?.pos === 'favoravel' ? 1 : 0}&rotulo=${encodeURIComponent(b.dataset.rotulo)}`; });
+  document.querySelectorAll('[data-prever]').forEach(b => b.onclick = () => { const o = posProp(b.dataset.prever); location.hash = linkPrev(b.dataset.prever) + `&rotulo=${encodeURIComponent(b.dataset.rotulo)}`; });
   document.querySelectorAll('form[data-dest]').forEach(f => f.onsubmit = async e => {
     e.preventDefault(); if (!POS.logado()) { abrirLogin(); return; }
     const pos = f.querySelector('select').value;

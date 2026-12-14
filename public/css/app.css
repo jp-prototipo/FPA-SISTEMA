@@ -255,3 +255,34 @@ dialog.dlg-largo{max-width:640px}
   .scroll{overflow-x:visible}
   .heat{display:table}.pnl .scroll:has(.heat){overflow-x:auto}
 }
+
+/* ---------- relatório em PDF (impressão) ---------- */
+#relatorio{display:none}
+@media print{
+  @page{size:A4;margin:14mm 12mm}
+  body.imprimindo>*:not(#relatorio){display:none!important}
+  body.imprimindo{background:#fff!important}
+  body.imprimindo #relatorio{display:block;color:#13201A;font:10.5pt/1.45 'IBM Plex Sans',system-ui,sans-serif;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  #relatorio h1{font-family:var(--disp);font-size:22pt;line-height:1.1;margin:2mm 0 0}
+  #relatorio h2{font-family:var(--disp);font-size:13pt;margin:7mm 0 2mm;padding-bottom:1.5mm;border-bottom:1.5pt solid var(--mata)}
+  .rel-cab{display:flex;justify-content:space-between;align-items:flex-end;gap:8mm;padding-bottom:3mm;border-bottom:3pt solid var(--trigo)}
+  .rel-marca{font-weight:600;color:var(--mata)}
+  .rel-data{font-size:9pt;color:#555;white-space:nowrap}
+  .rel-ementa{font-size:11.5pt;margin:4mm 0 1mm}
+  .rel-meta,.rel-cen,.rel-nota{font-size:9pt;color:#4a5550}
+  .rel-num{display:flex;gap:4mm;margin:3mm 0}
+  .rel-num>div{flex:1;border:1pt solid #d6d9cc;border-radius:3mm;padding:3mm}
+  .rel-num b{display:block;font-family:var(--disp);font-size:20pt;line-height:1}
+  .rel-num span{font-size:8.5pt;color:#4a5550}
+  .rel-hemi svg{max-height:70mm;width:100%}
+  #relatorio .legend{font-size:9pt}
+  .rel-t{width:100%;border-collapse:collapse;font-size:9pt}
+  .rel-t th{text-align:left;background:#eef0e6;padding:1.5mm 2mm;font-weight:600}
+  .rel-t td{padding:1.4mm 2mm;border-bottom:.5pt solid #dde0d4;vertical-align:top}
+  .rel-t tr{break-inside:avoid}
+  .rel-lista td:nth-child(6){font-size:8.3pt;color:#333;width:46%}
+  .rel-lista td:nth-child(3),.rel-lista td:nth-child(4){white-space:nowrap;text-align:right}
+  .rel-v{font-weight:700}.rel-v.s{color:#1E7A46}.rel-v.n{color:#A8323E}
+  .rel-fpa{font-size:7.5pt;font-weight:700;color:var(--mata);border:.7pt solid var(--mata);border-radius:2mm;padding:0 1.2mm}
+  .rel-quebra{break-before:page}
+}
