@@ -1,0 +1,34 @@
+# Radar Legislativo FPA — configuração do Netlify
+[build]
+  command = "npm run build"
+  publish = "public"
+
+[build.environment]
+  NODE_VERSION = "20"
+
+# Proxy para a API da Câmara (evita bloqueio de CORS no navegador)
+[[redirects]]
+  from = "/api/camara/*"
+  to = "https://dadosabertos.camara.leg.br/api/v2/:splat"
+  status = 200
+  force = true
+
+# Dados gerados: sempre revalidar
+[[headers]]
+  for = "/data/*"
+  [headers.values]
+    Cache-Control = "public, max-age=0, must-revalidate"
+
+[[headers]]
+  for = "/*"
+  [headers.values]
+    X-Content-Type-Options = "nosniff"
+    Referrer-Policy = "strict-origin-when-cross-origin"
+    X-Frame-Options = "SAMEORIGIN"
+
+# Proxy para a API do Senado
+[[redirects]]
+  from = "/api/senado/*"
+  to = "https://legis.senado.leg.br/dadosabertos/:splat"
+  status = 200
+  force = true

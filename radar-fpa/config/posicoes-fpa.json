@@ -1,0 +1,5 @@
+{
+  "_instrucoes": "Posição oficial da FPA por votação. Em 'posicoes' (Câmara), a chave é o id da votação na Câmara (ex.: 2458742-139). Em 'posicoesSenado', a chave é o código da votação no Senado (aparece na página da votação no Radar). Valor: Sim ou Não; null exclui a votação. Votações não listadas usam a posição inferida.",
+  "posicoes": {},
+  "posicoesSenado": {}
+}

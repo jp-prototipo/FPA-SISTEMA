@@ -1,0 +1,15 @@
+{
+  "name": "radar-legislativo-fpa",
+  "version": "0.2.0",
+  "private": true,
+  "type": "module",
+  "description": "Radar Legislativo da Frente Parlamentar da Agropecuária: votações, partidos, comissões, deputados e previsão de placar com dados abertos da Câmara.",
+  "scripts": {
+    "build": "node scripts/build-data.mjs && (node scripts/build-senado.mjs || (rm -f public/data/senado-*.json && echo 'Senado indisponível nesta atualização'))",
+    "exemplo": "node scripts/make-fixtures.mjs && node scripts/build-data.mjs --exemplo && node scripts/build-senado.mjs --exemplo",
+    "dev": "npx --yes serve public -l 8080"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}
