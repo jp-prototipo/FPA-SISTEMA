@@ -263,6 +263,7 @@ log('redes e falas:', [...extrasDep.values()].filter(x => x.redes).length, 'com 
 // ---------- 4f. índice de autoridade: autoria, relatoria, tempo de casa, cargos, votos ----------
 const CA = cfg.autoridade || {};
 const AUT = new Map([...deputadosAtuais.keys()].map(id => [id, novoAut()]));
+const relatores = new Map(); // proposição → relator mais recente (do arquivo anual de proposições)
 if (!FIXTURES) {
   const dias = CA.diasParada || 180;
   for (let ano = CA.anoInicial || 2019; ano <= anoAtual; ano++) {
@@ -276,6 +277,7 @@ if (!FIXTURES) {
       st.set(id, sit);
       const rel = Number(String(g(x, 'ultimoStatus.uriRelator', 'ultimoStatus_uriRelator') || '').split('/').pop());
       if (rel && AUT.has(rel)) contar(AUT.get(rel), 'rel', sit);
+      if (rel && sit !== 'arquivada' && sit !== 'aprovada') relatores.set(id, { id: rel, orgao: g(x, 'ultimoStatus.siglaOrgao', 'ultimoStatus_siglaOrgao') || null });
     }
     for (const x of au?.dados || []) {
       const id = String(g(x, 'idProposicao') || String(g(x, 'uriProposicao') || '').split('/').pop());
@@ -307,6 +309,8 @@ if (!FIXTURES) {
 } else {
   // dados de exemplo: números fictícios só para mostrar a tela
   let sd = 7; const r = () => (sd = (sd * 16807) % 2147483647) / 2147483647;
+  const idsDep = [...deputadosAtuais.keys()];
+  for (const x of propsExtras) if (r() < 0.6) relatores.set(String(x.id), { id: idsDep[Math.floor(r() * idsDep.length)], orgao: ['CAPADR', 'CMADS', 'CCJC', 'CFT'][Math.floor(r() * 4)] });
   for (const [id, A] of AUT) {
     A.propTotal = Math.floor(r() * 40); A.propAprov = Math.floor(A.propTotal * r() * 0.3); A.propParadas = Math.floor((A.propTotal - A.propAprov) * r()); A.propTramitando = A.propTotal - A.propAprov - A.propParadas;
     A.relTotal = Math.floor(r() * 25); A.relAprov = Math.floor(A.relTotal * r() * 0.6); A.relParadas = Math.floor((A.relTotal - A.relAprov) * r() * 0.7); A.relTramitando = A.relTotal - A.relAprov - A.relParadas;
@@ -365,6 +369,6 @@ log('autoridade calculada para', AUT.size, 'deputados');
 
 await analisar({
   casa: 'camara', prefixo: '', V, atuais: deputadosAtuais, fpa: membrosFPA, comissoes, cfg, OUT,
-  metaExtra: { amostra: !!FIXTURES, legislatura, anos, fpa, blocos },
-  fotoPadrao: id => `https://www.camara.leg.br/internet/deputado/bandep/${id}.jpg`, propsExtras, autorias, extrasDep
+  metaExtra: { amostra: !!FIXTURES, legislatura, anos, fpa, blocos, instagram: IG.status || null },
+  fotoPadrao: id => `https://www.camara.leg.br/internet/deputado/bandep/${id}.jpg`, propsExtras, autorias, extrasDep, relatores
 });

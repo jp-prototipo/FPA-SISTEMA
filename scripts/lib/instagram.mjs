@@ -14,7 +14,8 @@ export function usuarioInstagram(url) {
   return u && !['p', 'reel', 'reels', 'stories', 'explore', 'accounts'].includes(u) ? u : null;
 }
 
-export async function seguidoresInstagram({ prefixo = '', perfis, OUT, cfg = {}, log = () => {} }) {
+export async function seguidoresInstagram({ prefixo = '', perfis, OUT, cfg = {}, log: logBase = () => {} }) {
+  const avisos = []; const log = (...a) => { avisos.push(a.join(' ')); logBase(...a); };
   const arq = path.join(OUT, `${prefixo}instagram.json`);
   let cache = {};
   try { cache = JSON.parse(await fs.readFile(arq, 'utf8')); } catch {}
@@ -42,7 +43,10 @@ export async function seguidoresInstagram({ prefixo = '', perfis, OUT, cfg = {},
   if (process.env.APIFY_TOKEN) await viaApify({ cache, perfis, cfg: cfg.apify || {}, log });
   for (const k of Object.keys(cache)) if (k !== '_apify' && !perfis.has(Number(k)) && !perfis.has(k)) delete cache[k];
   await fs.mkdir(OUT, { recursive: true }); await fs.writeFile(arq, JSON.stringify(cache));
-  return new Map(Object.entries(cache).filter(([k, v]) => k !== '_apify' && typeof v.n === 'number').map(([k, v]) => [Number(k), v]));
+  const mapa = new Map(Object.entries(cache).filter(([k, v]) => k !== '_apify' && typeof v.n === 'number').map(([k, v]) => [Number(k), v]));
+  // situação da integração, mostrada na aba Equipe
+  mapa.status = { em: new Date().toISOString(), apify: !!process.env.APIFY_TOKEN, meta: !!(process.env.IG_USER_ID && process.env.IG_TOKEN), perfis: perfis.size, comDado: mapa.size, pendente: !!cache._apify, avisos: avisos.slice(-6) };
+  return mapa;
 }
 
 // Apify: robô de perfis do Instagram, pago por perfil lido. Para não estourar o tempo do build,

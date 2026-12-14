@@ -171,7 +171,7 @@ function vVotacoes() {
       { t: 'Proposição', v: v => rotProp(v), h: v => `<div style="font-weight:600">${esc(rotProp(v))}</div><div class="muted" style="font-size:13px">${esc((v.prop?.ementa || '').slice(0, 120))}</div>`, w: '30%' },
       { t: 'Votação', h: v => `<span style="font-size:13px">${esc(v.descricao.slice(0, 110))}</span>`, w: '24%' },
       { t: 'Tema', v: v => v.temas[0] || v.cats?.[0], h: v => `${esc((v.temas.length ? v.temas : v.cats || []).join(', '))}${v.orgao && v.orgao !== 'PLEN' ? ` <span class="chip n">${esc(v.orgao)}</span>` : ''}` },
-      { t: 'Placar', v: v => v.placar.S, h: v => `<span class="num">${v.placar.S} × ${v.placar.N + v.placar.O}</span>` },
+      { t: 'Placar', v: v => v.placar.S, h: v => `<span class="num" style="white-space:nowrap">${v.placar.S} × ${v.placar.N + v.placar.O}</span>` },
       { t: 'FPA', h: chipPos }, { t: 'Resultado', v: v => v.fpaVenceu == null ? null : +v.fpaVenceu, h: chipRes }]
   });
   const bind = (id, k, ev = 'change') => document.getElementById(id).addEventListener(ev, e => { st[k] = e.target.value; desenhar(); });
@@ -496,7 +496,7 @@ ${foto(d, 88)}
 <div style="flex:1 1 280px"><h1>${esc(d.nome)}</h1><div class="sub" style="font-size:14px">${esc(d.partido)} · ${esc(d.uf)}${d.exercicio ? '' : ' · fora de exercício'}</div>
 <div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:10px">${d.fpa ? `<span class="chip g">FPA · ${esc(d.fpa)}</span>` : '<span class="chip n">Não é membro da FPA</span>'}${d.negociavel ? '<span class="chip am">Voto negociável</span>' : ''}${coms.map(c => `<span class="chip n">${esc(c)}</span>`).join('')}</div>${redesHTML(d)}</div>
 <div class="grid-kpi" style="flex:2 1 520px;grid-template-columns:repeat(auto-fit,minmax(110px,1fr))">
-<div class="kpi" data-tip="Em quantas votações do agro com posição definida votou como a FPA."><div class="l">Alinhamento com a FPA (agro)</div><div class="v" style="color:${d.alinh >= 65 ? '#1E7A46' : d.alinh <= 35 && d.alinh != null ? '#B42318' : '#13201A'}">${d.alinh ?? '–'}</div></div>
+<div class="kpi" data-tip="Em quantas votações do agro com posição definida votou como a FPA."><div class="l">Alinhamento FPA</div><div class="v" style="color:${d.alinh >= 65 ? '#1E7A46' : d.alinh <= 35 && d.alinh != null ? '#B42318' : '#13201A'}">${d.alinh ?? '–'}</div></div>
 <div class="kpi" data-tip="Em quantas votações votou igual à orientação do Governo, entre as que tiveram orientação do Governo. Todas as votações desde ${D.meta.anos[0]}."><div class="l">Governismo</div><div class="v">${pctTxt(d.gov)}</div><div class="s">no agro: ${pctTxt(d.govAgro)}</div></div>
 <div class="kpi" data-tip="Em quantas votações nominais votou igual à orientação do próprio partido (${esc(d.partido)}). Todas as votações desde ${D.meta.anos[0]}."><div class="l">Fidelidade ao partido</div><div class="v">${pctTxt(d.fid)}</div><div class="s">no agro: ${pctTxt(d.fidAgro)}</div></div>
 <div class="kpi" data-tip="Em quantas votações nominais do Plenário registrou voto, entre as que ocorreram durante o mandato. Todas as votações desde ${D.meta.anos[0]}."><div class="l">Presença no Plenário</div><div class="v">${pctTxt(d.presGeral)}</div><div class="s">no agro: ${pctTxt(d.pres)}</div></div>
@@ -653,22 +653,23 @@ function vPrevisao() {
 <label class="field" style="flex:1 1 320px">Projeto<input type="search" id="pProj" list="pProjL" placeholder="Digite o número, ex.: PL 2159/2021" value="${esc(rotulo)}"><datalist id="pProjL">${props.slice(0, 1500).map(x => `<option value="${esc(x.rotulo)}">`).join('')}</datalist></label></div>
 ${prop ? `<div style="margin-top:10px"><div style="font-family:var(--display);font-size:20px;font-weight:700">${esc(prop.rotulo)} ${posP ? `<span class="chip ${posP === 'favoravel' ? 'g' : posP === 'contraria' ? 'rd' : 'n'}">FPA ${esc(POS.POS_TXT[posP])}</span>` : '<span class="chip n">sem posição da FPA registrada</span>'}</div>
 <p style="margin:6px 0 0;max-width:80ch">${esc(prop.ementa || 'Ementa não disponível.')} <a href="${linkProp(prop.id)}">Ver tramitação e detalhes</a></p><div class="sub" style="margin-top:4px">${esc([(prop.temas || []).join(', '), prop.ultima ? 'última votação em ' + dataBR(prop.ultima.data) : 'ainda não votada'].filter(Boolean).join(' · '))}</div></div>` : '<div class="sub" style="margin-top:6px">Escolha um projeto para preencher tema, quórum e posição da FPA automaticamente, ou simule um cenário livre.</div>'}</section>
-<div class="filters card">
+<div class="filters card f-prev">
 <label class="field">Tema da matéria<select id="pC"><option value="">Sem tema específico</option>${opts(D.meta.categorias || [], st.cat)}</select></label>
 <label class="field">Onde<select id="pU">${opts([['PLEN', 'Plenário'], ...D.comissoes.map(c => [c.sigla, `${c.sigla} (${titulares(c).length} titulares)`])], st.universo)}</select><span class="sub" id="pUnota" style="margin-top:4px"></span></label>
 <label class="field" id="pQbox">Quórum de aprovação<select id="pQ">${opts([['simples', 'Maioria dos presentes'], [String(D.T.absoluta), `Maioria absoluta (${D.T.absoluta})`], [String(D.T.pec), `Três quintos, PEC (${D.T.pec})`]], st.quorum)}</select></label>
-<label class="field" style="flex:1 1 200px">Ausências previstas: <span id="pAusV">10%</span><input type="range" id="pAus" min="0" max="40" step="1" value="10"></label>
+<label class="field campo-faixa" style="flex:1 1 220px"><span>Ausências previstas: <b id="pAusV">10%</b></span><input type="range" id="pAus" min="0" max="40" step="1" value="10"></label>
 </div>
 <div class="cols">
 <section class="card c1"><h2>Orientações esperadas</h2><div class="sub">Como cada liderança deve orientar a votação (Sim = aprovar a matéria)</div>
 <div style="margin-top:10px">${['FPA', 'GOV', 'OPOS', 'MAI', 'MIN'].map(k => `<div class="ori-row"><span style="font-weight:600">${FONTE_NOME[k]}</span>${segOri(k)}</div>`).join('')}</div>
 <h3 style="margin-top:18px">Partidos</h3><div class="sub">Sem escolha, o sistema estima a orientação provável de cada partido a partir das lideranças acima.</div>
 <div style="margin-top:8px" id="partidosOri"></div></section>
-<section class="card c2"><div style="display:flex;flex-wrap:wrap;justify-content:space-between;gap:16px">
-<div><div class="muted" style="font-size:13px">Votos Sim previstos</div><div class="big" id="rSim">–</div><div class="muted" style="font-size:13px" id="rFaixa"></div></div>
-<div style="text-align:right"><div class="muted" style="font-size:13px">Chance de aprovação</div><div class="big" id="rChance">–</div><div class="muted" style="font-size:13px" id="rNec"></div></div></div>
-<div id="rFPA" style="margin-top:10px"></div>
-<div id="rHemi"></div><div class="legend" id="rLeg"></div>
+<section class="card c2"><div class="placar">
+<div><div class="l">Votos Sim previstos</div><div class="big" id="rSim">–</div><div class="s" id="rFaixa"></div></div>
+<div><div class="l">Votos Não previstos</div><div class="big" id="rNao">–</div><div class="s" id="rPres"></div></div>
+<div class="destaque"><div class="l">Chance de aprovação</div><div class="big" id="rChance">–</div><div class="s" id="rNec"></div></div></div>
+<div id="rFPA" class="placar-fpa"></div>
+<div id="rHemi" class="hemi-box"></div><div class="legend legend-centro" id="rLeg"></div>
 ${q ? `<div style="margin-top:14px;padding:12px;border-radius:10px;background:var(--ground);font-size:13px;line-height:1.5"><b>Confiabilidade:</b> treinado com votações até ${dataBR(q.corte)} e testado em ${fmt(q.votacoesTeste)} votações posteriores, o modelo acertou <b>${q.acerto}%</b> dos votos individuais (seguir só a orientação do partido acerta ${q.acertoSegueOPartido ?? '–'}%). Erro médio do placar: <b>${String(q.erroMedioPlacar).replace('.', ',')} votos</b>.</div>` : ''}
 </section>
 </div>
@@ -690,16 +691,18 @@ ${q ? `<div style="margin-top:14px;padding:12px;border-radius:10px;background:va
     const plen = st.universo === 'PLEN';
     document.getElementById('pQbox').style.display = plen ? '' : 'none';
     const assentos = montarAssentos(st.universo, st);
-    if (!assentos || !assentos.length) { document.getElementById('rSim').textContent = '–'; document.getElementById('rChance').textContent = '–'; document.getElementById('rFaixa').textContent = 'Composição desta comissão não disponível nos dados.'; document.getElementById('rHemi').innerHTML = ''; ultimo = []; return; }
+    if (!assentos || !assentos.length) { document.getElementById('rSim').textContent = '–'; document.getElementById('rNao').textContent = '–'; document.getElementById('rPres').textContent = ''; document.getElementById('rChance').textContent = '–'; document.getElementById('rFaixa').textContent = 'Composição desta comissão não disponível nos dados.'; document.getElementById('rHemi').innerHTML = ''; ultimo = []; return; }
     const regra = plen ? (st.quorum === 'simples' ? 'simples' : st.quorum === String(D.T.pec) ? 'pec' : 'absoluta') : 'simples';
     const R = simular(assentos.map(a => ({ q: a.q, p: a.p, qs: a.qs || 0, ps: a.ps ?? 0.5 })), regra);
     const linhas = assentos.map(a => ({ ...a }));
     const pc = Math.round(R.chance * 100), N = R.N;
-    const nec = regra === 'simples' ? `quórum: ${R.quorum} de ${N} presentes (chance ${Math.round(100 * R.chanceQuorum)}%) · vence quem tiver mais votos`
+    const nec = regra === 'simples' ? `vence quem tiver mais votos, com quórum de ${R.quorum} (chance de quórum: ${Math.round(100 * R.chanceQuorum)}%)`
       : `precisa de ${R.alvo} votos Sim · ${R.sim >= R.alvo ? 'sobram' : 'faltam'} ${Math.abs(R.alvo - Math.round(R.sim))}`;
     res = { mu: R.sim, muN: R.nao, N, pc, nec, faixa: R.faixaSim, quorum: R.quorum, chanceQuorum: R.chanceQuorum, presentes: R.presentes, regra };
     document.getElementById('rSim').textContent = Math.round(R.sim);
-    document.getElementById('rFaixa').textContent = `faixa provável de ${R.faixaSim[0]} a ${R.faixaSim[1]} · ${Math.round(R.nao)} Não · ${Math.round(R.presentes)} presentes de ${N} ${plen ? 'membros' : 'titulares'}`;
+    document.getElementById('rFaixa').textContent = `faixa provável: ${R.faixaSim[0]} a ${R.faixaSim[1]}`;
+    document.getElementById('rNao').textContent = Math.round(R.nao);
+    document.getElementById('rPres').textContent = `${Math.round(R.presentes)} presentes de ${N} ${plen ? 'membros' : 'titulares'}`;
     const rc = document.getElementById('rChance'); rc.textContent = pc + '%'; rc.style.color = '#13201A';
     document.getElementById('rNec').textContent = nec;
     const fpa = st.c.FPA;
@@ -982,6 +985,7 @@ ${POS.ehLocal() ? '<p class="aviso">Modo de demonstração: fora do Netlify, as 
     tabela(document.getElementById('tP'), { linhas: ls, limite: 300, vazio: 'Nenhuma proposição com esses filtros.', clique: x => location.hash = linkProp(x.id), colunas: [
       { t: 'Proposição', v: x => x.rotulo, w: '42%', h: x => `<div style="font-weight:600"><a href="${linkProp(x.id)}">${esc(x.rotulo)}</a> ${chipsInteresse(acomp(x.id))}${naPauta.has(x.id) ? ' <span class="chip am">em pauta</span>' : ''}${x.manual ? ' <span class="chip n">adicionada</span>' : ''}</div><div class="ementa" style="font-size:13px">${esc(x.ementa)}</div><div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px"><a class="btn peq" href="${linkProp(x.id)}">Tramitação e detalhes</a><a class="btn peq" href="${linkPrev(x.id)}">Prever placar</a></div>` },
       { t: 'Tema', v: x => x.temas?.[0] || '', h: x => `<span style="font-size:13px">${esc((x.temas || []).join(', ') || '–')}</span>` },
+      { t: 'Relator', v: x => depDoRelator(x)?.alinh ?? null, h: x => { const d = depDoRelator(x); return d ? `<a href="#/deputado/${d.id}" style="font-size:13px;font-weight:600">${esc(d.nome)}</a><div style="display:flex;gap:4px;align-items:center;margin-top:3px">${chipAlinh(d.alinh)}<span class="muted" style="font-size:12px">${esc(d.partido)}${x.relator.orgao ? ' · ' + esc(x.relator.orgao) : ''}</span></div>` : '<span class="muted" style="font-size:13px">sem relator</span>'; } },
       { t: 'Última votação', v: x => x.ultima?.data || '', h: x => (x.ultima ? `<a href="#/votacao/${encodeURIComponent(x.ultima.id)}">${dataBR(x.ultima.data)}</a><div>${chipRes(x.ultima)}</div>` : '<span class="muted">não votada</span>') },
       { t: 'Posição da FPA', v: x => posProp(x.id)?.pos || '', h: x => { const o = posProp(x.id); const nuc = !o && x.nucleo ? `<div class="quem">Núcleo votou <b>${x.nucleo.pos === 'S' ? 'Sim' : 'Não'}</b> no mérito em ${dataBR(x.nucleo.data)} (${x.nucleo.sim} a ${x.nucleo.nao})</div>` : ''; return posSeg('prop', x.id, o?.pos, { rotulo: x.rotulo, ementa: x.ementa }) + quem(o) + nuc; } }] });
     ligarPosicoes(document.getElementById('tP'), desenhar);
@@ -1034,6 +1038,23 @@ ${itens.map(x => `<div class="dest" style="align-items:flex-start"><span><a href
   document.getElementById('exp').onclick = () => baixarCSV(`proposicoes-${D.casa}.csv`, [{ titulo: 'proposicao', valor: 'rotulo' }, { titulo: 'ementa', valor: 'ementa' }, { titulo: 'temas', valor: x => (x.temas || []).join(', ') },
     { titulo: 'ultima_votacao', valor: x => x.ultima?.data || '' }, { titulo: 'posicao_fpa', valor: x => POS.POS_TXT[posProp(x.id)?.pos] || '' }, { titulo: 'registrado_por', valor: x => posProp(x.id)?.autor || '' }, { titulo: 'tema_de_interesse', valor: x => acomp(x.id)?.interesse || '' }, { titulo: 'prioridade', valor: x => acomp(x.id)?.prioridade || '' }, { titulo: 'nota', valor: x => posProp(x.id)?.nota || '' }], todasProposicoes());
   desenhar();
+}
+
+// ---------- RELATOR ----------
+// alinhamento do parlamentar com a FPA nos temas do agro da proposição (com o geral como base quando há poucos votos)
+function alinhTema(d, temas) {
+  const ts = (temas || []).map(t => d.temas?.[t]).filter(Boolean), ok = ts.reduce((a, x) => a + x[0], 0), n = ts.reduce((a, x) => a + x[1], 0);
+  return n ? { v: Math.round(100 * (ok + 4 * (d.alinh ?? 50) / 100) / (n + 4)), n } : null;
+}
+const depDoRelator = x => (x?.relator?.id ? D.depById.get(Number(x.relator.id)) : null);
+function relatorCardHTML(d, x, { orgao = null, simulado = false } = {}) {
+  const at = alinhTema(d, x.temas), au = calcAutoridade().get(d.id)?.total;
+  const k = (l, v, s = '') => `<div class="kpi"><div class="l">${l}</div><div class="v" style="font-size:26px">${v}</div>${s ? `<div class="s">${s}</div>` : ''}</div>`;
+  return `<div class="rel-card${simulado ? ' sim' : ''}"><div style="display:flex;gap:14px;align-items:center">${foto(d, 56)}<div><div style="font-size:17px;font-weight:700"><a href="#/deputado/${d.id}">${esc(d.nome)}</a></div><div class="sub">${esc(d.partido)}-${esc(d.uf)}${orgao ? ` · relator${simulado ? ' simulado' : ''} na ${esc(orgao)}` : ''}</div>
+<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px">${d.fpa ? `<span class="chip g">FPA · ${esc(d.fpa)}</span>` : '<span class="chip n">Fora da FPA</span>'}${simulado ? '<span class="chip am">simulação</span>' : ''}</div></div></div>
+<div class="grid-kpi" style="grid-template-columns:repeat(auto-fit,minmax(120px,1fr));margin-top:12px">
+${k('Alinhamento FPA', d.alinh ?? '–', 'votações do agro')}${k('No tema do projeto', at ? at.v : '–', at ? `${at.n} votações nos temas` : 'sem votos nos temas')}${k('Governismo', pctTxt(d.gov))}${k('Fidelidade ao partido', pctTxt(d.fid))}${k('Autoridade', au ?? '–', au != null ? faixaAut(au)[0] : '')}</div>
+<div class="sub" style="margin-top:8px">${(d.alinh ?? 50) >= 65 ? 'Relator alinhado à FPA: tende a apresentar parecer favorável às posições da frente.' : (d.alinh ?? 50) <= 35 ? 'Relator distante da FPA: atenção ao parecer e às emendas.' : 'Relator no meio do caminho: vale conversa antes do parecer.'}</div></div>`;
 }
 
 // ---------- PROPOSIÇÃO (detalhe, tramitação e acompanhamento) ----------
@@ -1118,6 +1139,9 @@ function vProposicao(arg) {
 <div class="sub">${esc([(x.temas || []).join(', '), (x.cats || []).join(', ')].filter(Boolean).join(' · ') || 'Sem tema identificado')}</div>
 <h3 style="margin-top:16px">Posição da FPA</h3>${posSeg('prop', x.id, o?.pos, { rotulo: x.rotulo, ementa: x.ementa })}${quem(o)}
 ${!o && x.nucleo ? `<div class="quem">Núcleo votou <b>${x.nucleo.pos === 'S' ? 'Sim' : 'Não'}</b> no mérito em ${dataBR(x.nucleo.data)} (${x.nucleo.sim} a ${x.nucleo.nao})</div>` : ''}</section>
+<section class="pnl c2" id="relBox"><h2>Relator</h2><p class="muted">Procurando o relator…</p></section>
+</div>
+<div class="cols">
 <section class="pnl c2"><h2>Acompanhamento</h2><div class="sub">Marque o tema de interesse da FPA para filtrar e organizar a lista de proposições.</div>
 <form id="fAc" class="filters" style="margin-top:12px;padding:0;border:0;background:none;box-shadow:none">
 <label class="field" style="flex:1 1 220px">Tema de interesse<input type="text" id="acI" list="acIL" value="${esc(a?.interesse || '')}" placeholder="Ex.: Marco temporal"><datalist id="acIL">${temasSug.map(t => `<option value="${esc(t)}">`).join('')}</datalist></label>
@@ -1136,6 +1160,32 @@ ${a ? `<div class="quem">${esc(a.autor || '')}, ${dataBR(a.em)}</div>` : ''}<p c
   const salvarAc = async extra => { if (!POS.logado()) return abrirLogin(); try { D.pos = await POS.salvar(D.casa, { tipo: 'acompanhar', chave: x.id, rotulo: x.rotulo, ementa: x.ementa, ...extra }); render(); } catch (e) { document.getElementById('acMsg').textContent = e.message; } };
   document.getElementById('fAc').onsubmit = e => { e.preventDefault(); salvarAc({ interesse: document.getElementById('acI').value.trim(), prioridade: document.getElementById('acP').value, nota: document.getElementById('acN').value.trim() }); };
   document.getElementById('acX')?.addEventListener('click', () => salvarAc({ remover: true }));
+  // relator atual (dos dados abertos ou do despacho) ou simulação de um relator
+  function desenharRelator(cam) {
+    const box = document.getElementById('relBox'); if (!box) return;
+    const etapa = cam?.etapas.find(e => e.status === 'atual') || cam?.etapas.find(e => e.status === 'pendente');
+    let d = depDoRelator(x), orgao = x.relator?.orgao || etapa?.sigla || null;
+    if (!d && etapa?.relator) { const nome = etapa.relator.replace(/\s*\(.*$/, ''); const sg = (etapa.relator.match(/\(([A-Za-z]+)-/) || [])[1]; d = D.emExercicio.find(p => bateNome(nome, p.nome) && (!sg || norm(p.partido) === norm(sg))) || null; orgao = etapa.sigla; }
+    const opcoesCom = [...new Set([...(cam?.etapas || []).filter(e => e.status !== 'concluida' && D.comissoes.some(c => c.sigla === e.sigla)).map(e => e.sigla), ...D.comissoes.filter(c => c.acomp !== false).map(c => c.sigla)])];
+    const comIni = etapa && D.comissoes.some(c => c.sigla === etapa.sigla) ? etapa.sigla : opcoesCom[0];
+    box.innerHTML = `<div class="pnl-h"><div><h2>Relator</h2><div class="sub">${d ? `Relator atual${orgao ? ' na ' + esc(orgao) : ''}.` : 'Ainda sem relator designado. Simule quem poderia relatar.'}</div></div></div>
+${d ? relatorCardHTML(d, x, { orgao }) : '<p class="muted" style="margin:8px 0 0">Nenhum relator encontrado nos dados abertos.</p>'}
+<details ${d ? '' : 'open'} style="margin-top:12px"><summary style="cursor:pointer;font-weight:600;font-size:14px">${d ? 'Simular outro relator' : 'Simular relator'}</summary>
+<div class="filters" style="margin-top:10px"><label class="field">Comissão<select id="rsCom">${opts([...opcoesCom.map(c => [c, c]), ['PLEN', 'Plenário']], comIni)}</select></label><label class="field" style="grid-column:span 2">${D.T.sing}<select id="rsDep"></select></label></div>
+<div class="sub" id="rsSug" style="margin-top:8px"></div><div id="rsCard" style="margin-top:10px"></div></details>`;
+    const lista = sg => (sg === 'PLEN' ? D.emExercicio : titulares(D.comissoes.find(c => c.sigla === sg)).map(m => D.depById.get(m.id)).filter(p => p?.exercicio))
+      .map(p => ({ p, nota: Math.round(0.5 * (alinhTema(p, x.temas)?.v ?? p.alinh ?? 50) + 0.3 * (calcAutoridade().get(p.id)?.total ?? 40) + (p.fpa ? 20 : 0)) })).sort((a, b) => b.nota - a.nota);
+    const mostrar = () => {
+      const sg = document.getElementById('rsCom').value, L = lista(sg), sel = document.getElementById('rsDep');
+      sel.innerHTML = `<option value="">Escolha…</option>${L.map(({ p, nota }) => `<option value="${p.id}">${esc(p.nome)} (${esc(p.partido)}) · nota ${nota}</option>`).join('')}`;
+      document.getElementById('rsSug').innerHTML = L.length ? `Mais indicados pela FPA (alinhamento no tema, autoridade e participação na frente): ${L.slice(0, 5).map(({ p }) => `<a href="#" data-esc="${p.id}">${esc(p.nome)}</a>`).join(', ')}.` : 'Sem composição para esta comissão.';
+      document.querySelectorAll('[data-esc]').forEach(a => a.onclick = e => { e.preventDefault(); sel.value = a.dataset.esc; sel.dispatchEvent(new Event('change')); });
+      document.getElementById('rsCard').innerHTML = '';
+    };
+    document.getElementById('rsCom').onchange = mostrar;
+    document.getElementById('rsDep').onchange = e => { const p = D.depById.get(Number(e.target.value)); document.getElementById('rsCard').innerHTML = p ? relatorCardHTML(p, x, { orgao: document.getElementById('rsCom').value === 'PLEN' ? 'Plenário' : document.getElementById('rsCom').value, simulado: true }) : ''; };
+    mostrar();
+  }
   const el = document.getElementById('tram');
   if (!x.ementa) (async () => {
     try {
@@ -1149,6 +1199,7 @@ ${a ? `<div class="quem">${esc(a.autor || '')}, ${dataBR(a.em)}</div>` : ''}<p c
   tramitacao(x).then(t => {
     if (!document.body.contains(el)) return;
     const cam = caminho({ casa: D.casa, rotulo: x.rotulo, itens: t.itens, situacao: t.situacao, comissoes: D.comissoes });
+    desenharRelator(cam);
     document.getElementById('caminhoProp').innerHTML = `<div class="pnl-h"><div><h2>Caminho no Congresso</h2><div class="sub">${cam.encontrado ? `Pelo despacho de ${dataBR(String(cam.data).slice(0, 10))}. ${cam.conclusiva ? (D.casa === 'camara' ? 'Apreciação conclusiva: as comissões decidem e só vai ao Plenário se houver recurso.' : 'A última comissão decide em caráter terminativo.') : 'Depois das comissões, vai ao Plenário.'}` : 'Não encontrei o despacho de distribuição na tramitação.'}</div></div><a class="btn ouro" href="${linkPrev(x.id)}">Simular o caminho</a></div>
 <ol class="trilha">${cam.etapas.map(e => `<li class="${e.status}"><span class="tr-bola">${e.status === 'concluida' ? '✓' : ''}</span><div><b>${esc(nomeOnde(e.sigla))}</b><div class="sub" style="font-size:12.5px">${esc(e.sigla === 'PLEN' ? e.papel : `${e.nome !== e.sigla ? e.nome + ' · ' : ''}${e.papel}`)}</div>${e.relator ? `<div class="quem">Relator: ${esc(e.relator)}</div>` : ''}<div style="margin-top:6px;display:flex;gap:6px;flex-wrap:wrap"><span class="chip ${e.status === 'concluida' ? 'g' : e.status === 'atual' ? 'am' : 'n'}">${e.status === 'concluida' ? 'concluída' : e.status === 'atual' ? 'está aqui' : 'a fazer'}</span>${e.status !== 'concluida' && (e.sigla === 'PLEN' || D.comissoes.some(c => c.sigla === e.sigla)) ? `<a class="btn peq" href="${linkPrev(x.id)}&onde=${encodeURIComponent(e.sigla)}">Simular</a>` : ''}</div></div></li>`).join('')}</ol>
 ${cam.despacho ? `<details style="margin-top:10px"><summary style="cursor:pointer;font-size:13.5px">Texto do despacho</summary><p class="sub" style="margin-top:6px">${esc(cam.despacho)}</p></details>` : ''}`;
@@ -1156,7 +1207,7 @@ ${cam.despacho ? `<details style="margin-top:10px"><summary style="cursor:pointe
     el.innerHTML = `${t.situacao?.texto ? `<div class="tr-sit"><span class="muted">Situação atual</span><b>${esc(t.situacao.texto)}</b>${t.situacao.orgao ? ` <span class="chip n">${esc(t.situacao.orgao)}</span>` : ''}</div>` : ''}
 ${t.itens.length ? `<ol class="tram">${t.itens.slice(0, n0).map(linha).join('')}</ol>${t.itens.length > n0 ? `<button class="btn peq" id="trMais">Ver os ${t.itens.length} andamentos</button>` : ''}` : '<p class="muted">Sem andamentos publicados.</p>'}`;
     document.getElementById('trMais')?.addEventListener('click', e => { el.querySelector('ol').innerHTML = t.itens.map(linha).join(''); e.target.remove(); });
-  }).catch(e => { const cp = document.getElementById('caminhoProp'); if (cp) cp.innerHTML = '<h2>Caminho no Congresso</h2><p class="muted">Sem a tramitação, não dá para ler o despacho agora.</p>'; if (document.body.contains(el)) el.innerHTML = `<p class="muted">Não foi possível carregar a tramitação agora (${esc(e.message)}).${url ? ` <a href="${url}" target="_blank" rel="noopener">Ver no site oficial</a>.` : ''}</p>`; });
+  }).catch(e => { desenharRelator(null); const cp = document.getElementById('caminhoProp'); if (cp) cp.innerHTML = '<h2>Caminho no Congresso</h2><p class="muted">Sem a tramitação, não dá para ler o despacho agora.</p>'; if (document.body.contains(el)) el.innerHTML = `<p class="muted">Não foi possível carregar a tramitação agora (${esc(e.message)}).${url ? ` <a href="${url}" target="_blank" rel="noopener">Ver no site oficial</a>.` : ''}</p>`; });
 }
 
 // ---------- PAUTA ----------
@@ -1290,7 +1341,7 @@ function vIndicacao() {
 <label class="field" style="margin-top:10px">Colegiado<select id="iU"><option value="PLEN">Plenário (todos os ${D.T.pluralMin})</option>${opts(D.comissoes.map(c => [c.sigla, `${c.sigla}: ${c.nome}`]))}</select></label>
 <label style="display:flex;gap:8px;align-items:center;margin-top:12px;font-size:14px"><input type="checkbox" id="iAliados" checked> Só quem tem alinhamento ao agro de 65 ou mais</label>
 <h3 style="margin-top:18px">Pesos</h3>
-${[['tema', 'Afinidade com o tema (projetos de autoria)'], ['fala', 'Fala sobre o tema (discursos nos últimos 12 meses)'], ['alinh', 'Alinhamento com a FPA nos temas'], ['cargo', 'Posição estratégica (cargo, FPA)'], ['aut', 'Índice de autoridade'], ['pres', 'Presença nas votações']].map(([k, t]) => `<label class="field" style="margin-top:8px">${t}: <span id="pv-${k}">${st.pesos[k]}</span><input type="range" min="0" max="60" step="5" value="${st.pesos[k]}" data-peso="${k}"></label>`).join('')}
+${[['tema', 'Afinidade com o tema (projetos de autoria)'], ['fala', 'Fala sobre o tema (discursos nos últimos 12 meses)'], ['alinh', 'Alinhamento com a FPA nos temas'], ['cargo', 'Posição estratégica (cargo, FPA)'], ['aut', 'Índice de autoridade'], ['pres', 'Presença nas votações']].map(([k, t]) => `<label class="field campo-faixa" style="margin-top:8px"><span class="faixa-rot">${t}<b id="pv-${k}">${st.pesos[k]}</b></span><input type="range" min="0" max="60" step="5" value="${st.pesos[k]}" data-peso="${k}"></label>`).join('')}
 </section></div>
 <section class="pnl flush"><div class="pnl-h"><div><h2 id="iTit">Indicados</h2><div class="sub" id="iSub">Escreva a descrição para ver a recomendação.</div></div><button class="btn" id="exp">Exportar CSV</button></div><div id="tI"></div></section>`;
   let ultimo = [];
@@ -1378,10 +1429,21 @@ ${[['tema', 'Afinidade com o tema (projetos de autoria)'], ['fala', 'Fala sobre 
 }
 
 // ---------- EQUIPE (administração de acessos) ----------
+function integracoesHTML() {
+  const ig = D.meta.instagram, quando = D.meta.geradoEm ? new Date(D.meta.geradoEm).toLocaleString('pt-BR') : '–';
+  const estado = !ig ? ['Sem informação', 'n', 'A última atualização foi feita antes desta versão do sistema. Faça um novo deploy no Netlify.']
+    : !ig.apify && !ig.meta ? ['Desligada', 'rd', 'Nenhuma chave cadastrada. No Netlify, crie a variável APIFY_TOKEN (Site configuration → Environment variables) e faça um novo deploy (Deploys → Trigger deploy).']
+    : ig.pendente ? ['Lendo perfis', 'am', 'O Apify está lendo os perfis; os números entram na próxima atualização (até 12 horas).']
+    : ig.comDado ? ['Funcionando', 'g', `${ig.comDado} de ${ig.perfis} perfis com seguidores e publicações.`]
+    : ['Sem resultados', 'am', 'A chave está cadastrada, mas nenhum perfil voltou com dados. Veja os avisos abaixo.'];
+  return `<section class="pnl" style="margin-bottom:22px"><div class="pnl-h"><div><h2>Integrações</h2><div class="sub">Situação na última atualização dos dados (${quando}).</div></div></div>
+<div class="dest"><span><b>Instagram (Apify${ig?.meta ? ' e API da Meta' : ''})</b><div class="sub">${esc(estado[2])}</div>${ig?.avisos?.length ? `<details style="margin-top:6px"><summary style="cursor:pointer;font-size:13px">Avisos da atualização</summary><ul style="font-size:12.5px;margin:6px 0 0;padding-left:18px">${ig.avisos.map(a => `<li>${esc(a)}</li>`).join('')}</ul></details>` : ''}</span><span class="chip ${estado[1]}">${estado[0]}</span></div></section>`;
+}
 async function vEquipe() {
   if (!POS.ehAdmin()) { $view.innerHTML = `<div class="pnl empty">Só administradores gerenciam a equipe. ${POS.logado() ? '' : '<button class="btn ouro" id="eqEntrar">Entrar</button>'}</div>`; document.getElementById('eqEntrar')?.addEventListener('click', abrirLogin); return; }
   $view.innerHTML = `<div class="head"><div><div class="contexto">Quem pode editar posições, pauta, destaques e publicações. Cada alteração fica registrada com o nome da pessoa.</div><h1>Equipe</h1></div></div>
 ${POS.ehLocal() ? '<p class="aviso">Modo de demonstração: fora do Netlify, a lista fica só neste navegador.</p>' : ''}
+${integracoesHTML()}
 <div class="cols">
 <section class="pnl c1"><h2>Adicionar pessoa</h2>
 <form id="fUser" style="display:flex;flex-direction:column;gap:10px;margin-top:12px">

@@ -80,7 +80,7 @@ export function ajustar(X, y, w0, lambda, iters = 12) {
 const prever = (w, x) => { let z = 0; for (let k = 0; k < w.length; k++) z += w[k] * x[k]; return z; };
 
 // ---------- análise ----------
-export async function analisar({ casa, prefixo, V, atuais, fpa, comissoes, cfg, OUT, metaExtra = {}, fotoPadrao, propsExtras = [], autorias = new Map(), extrasDep = new Map() }) {
+export async function analisar({ casa, prefixo, V, atuais, fpa, comissoes, cfg, OUT, metaExtra = {}, fotoPadrao, propsExtras = [], autorias = new Map(), extrasDep = new Map(), relatores = new Map() }) {
   const log = (...a) => console.log(`[${casa}]`, ...a);
   const M = cfg.modelo || { lambdaGlobal: 1, lambdaPartido: 20, lambdaIndividual: 8, kOffset: 8, fracaoTeste: 0.2 };
   const cats = Object.entries(cfg.categorias).map(([nome, c]) => ({ nome, temas: (c.temas || []).map(norm), pal: (c.palavras || []).map(norm) }));
@@ -346,6 +346,7 @@ export async function analisar({ casa, prefixo, V, atuais, fpa, comissoes, cfg, 
     if (v.tipo === 'merito' && v.nucleoPos && (!o.nucleo || v.data >= o.nucleo.data)) o.nucleo = { pos: v.nucleoPos, data: v.data, sim: v.nucleoSim, nao: v.nucleoNao };
     if (!o.temas?.length) o.temas = v.temas; props.set(k, o);
   }
+  for (const [k, o] of props) { const r = relatores.get(k); if (r) o.relator = r; }
   await w('proposicoes.json', [...props.values()].sort((a, b) => ((b.ultima?.data || '') + b.id).localeCompare((a.ultima?.data || '') + a.id)));
   // série mensal de vitórias e derrotas (painel)
   const meses = {}; for (const v of agro) if (v.fpaVenceu != null) { const m = v.data.slice(0, 7); const o = meses[m] ||= { v: 0, d: 0 }; v.fpaVenceu ? o.v++ : o.d++; }

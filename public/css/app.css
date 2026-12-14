@@ -245,7 +245,9 @@ dialog.dlg-largo{max-width:640px}
   table.t.resp thead{display:none}
   table.t.resp,table.t.resp tbody,table.t.resp tr,table.t.resp td{display:block;width:100%}
   table.t.resp tr{padding:10px 14px;border-bottom:1px solid var(--linha2)}
-  table.t.resp td{border:0;padding:4px 0;display:flex;justify-content:space-between;align-items:center;gap:12px;text-align:right}
+  table.t.resp td{border:0;padding:4px 0;display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:6px 12px;text-align:right}
+  table.t.resp td>*{max-width:100%}
+  table.t.resp td .chip{white-space:normal;text-align:left}
   table.t.resp td::before{content:attr(data-label);font-size:12px;color:var(--tinta2);font-weight:600;text-align:left;flex:none;max-width:45%}
   table.t.resp td[data-label=""]::before{display:none}
   table.t.resp td:first-child{justify-content:flex-start;text-align:left}
@@ -253,7 +255,7 @@ dialog.dlg-largo{max-width:640px}
   table.t.resp td .pos-seg{width:auto;flex:1}
   table.t.resp td .ementa,table.t.resp td:first-child>div{text-align:left}
   .scroll{overflow-x:visible}
-  .heat{display:table}.pnl .scroll:has(.heat){overflow-x:auto}
+  .heat{display:table}.scroll:has(table:not(.resp)){overflow-x:auto;-webkit-overflow-scrolling:touch}
 }
 
 /* ---------- índice de autoridade ---------- */
@@ -316,3 +318,54 @@ table.t tr.on td{background:rgba(227,178,60,.12)}
   .rel-par{display:flex;align-items:center;gap:2mm}
   .rel-par .foto{width:9mm!important;height:9mm!important;font-size:7pt!important}
 }
+
+/* ---------- ajustes de alinhamento ---------- */
+.filters{align-items:flex-start}
+.filters .field>select,.filters .field>input:not([type=checkbox]):not([type=radio]){width:100%}
+.field{min-width:0}
+.campo-faixa>span{display:block}
+.campo-faixa input[type=range]{height:44px;margin:0;width:100%}
+.placar{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px;align-items:start}
+.placar>div{min-width:0}
+.placar .l{font-size:13px;color:var(--tinta2);font-weight:600}
+.placar .big{margin-top:6px}
+.placar .s{font-size:13px;color:var(--tinta2);margin-top:6px;line-height:1.4}
+.placar .destaque{padding-left:18px;border-left:1px solid var(--linha,#d6d9cc)}
+.placar-fpa{margin-top:14px}
+.placar-fpa .chip{white-space:normal}
+.hemi-box{margin-top:12px}
+.hemi-box svg,.hemi svg{display:block;width:100%;max-width:600px;height:auto;margin:0 auto}
+.legend-centro{justify-content:center}
+@media (max-width:760px){.placar{grid-template-columns:1fr 1fr}.placar .destaque{grid-column:1/-1;padding-left:0;border-left:0;border-top:1px solid var(--linha,#d6d9cc);padding-top:12px}}
+
+@media (max-width:760px){
+  /* tabelas comuns (não convertidas em cartões) rolam dentro do próprio quadro */
+  table.t:not(.resp){min-width:0}
+  .card>table.t:not(.resp),.pnl>table.t:not(.resp){display:block;overflow-x:auto}
+}
+
+/* filtros em grade: colunas alinhadas e linhas completas */
+.filters:not(:has(button)):not(:has(textarea)){display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:12px;align-items:start}
+.filters:not(:has(button)):not(:has(textarea))>.field{flex:none!important;width:auto!important}
+.filters:not(:has(button)):not(:has(textarea))>.field:has(input[type=search]){grid-column:span 2}
+.filters:not(:has(button)):not(:has(textarea))>.campo-faixa{grid-column:span 2}
+.faixa-rot{display:flex!important;justify-content:space-between;gap:8px}
+.faixa-rot b{color:var(--tinta,#13201A)}
+.campo-faixa input[type=range]{height:28px}
+/* cabeçalho do perfil: rótulos com a mesma altura para alinhar os números */
+.grid-kpi .kpi .l{line-height:1.3}
+@media (max-width:760px){
+  .filters:not(:has(button)):not(:has(textarea)){grid-template-columns:1fr 1fr;gap:8px}
+  .filters:not(:has(button)):not(:has(textarea))>.field:has(input[type=search]),.filters:not(:has(button)):not(:has(textarea))>.campo-faixa{grid-column:1/-1}
+}
+.filters .campo-faixa input[type=range]{height:44px}
+
+.proj .filters{display:block!important}
+.proj .filters .field{max-width:none}
+.filters.f-prev{grid-template-columns:minmax(200px,1.2fr) minmax(170px,1fr) minmax(200px,1.1fr) minmax(240px,1.6fr)!important}
+.filters.f-prev>.campo-faixa{grid-column:auto!important}
+@media (max-width:760px){.filters.f-prev{grid-template-columns:1fr 1fr!important}.filters.f-prev>.campo-faixa{grid-column:1/-1!important}}
+#partidosOri{max-height:460px;overflow-y:auto;padding-right:4px}
+
+.rel-card{padding:14px;border-radius:12px;border:1px solid var(--linha,#d6d9cc);background:#fff;margin-top:10px}
+.rel-card.sim{border-style:dashed;border-color:var(--trigo)}

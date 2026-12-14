@@ -197,6 +197,7 @@ await pool([...atuais.keys()], 4, async id => {
 // índice de autoridade: autorias e relatorias com situação, tempo de casa, cargos, lideranças e votos
 const CA = cfg.autoridade || {}, dias = CA.diasParada || 180;
 const AUT = new Map([...atuais.keys()].map(id => [id, novoAut()]));
+const relatores = new Map(); // matéria → relator com relatoria em aberto
 const ultimaData = o => Object.entries(o).filter(([k, v]) => /^data/i.test(k) && typeof v === 'string').map(([, v]) => v.slice(0, 10)).sort().pop() || null;
 const textoSit = o => Object.entries(o).filter(([k, v]) => /situa|norma|decis|destino|encerr|tramit|motivo|resultado/i.test(k) && (typeof v === 'string' || typeof v === 'object')).map(([, v]) => typeof v === 'string' ? v : JSON.stringify(v)).join(' ');
 if (!FIXTURES) {
@@ -211,6 +212,7 @@ if (!FIXTURES) {
     const rl = await get(`/processo/relatoria?codigoParlamentar=${id}&dataInicio=${CA.anoInicial || 2019}-01-01`);
     for (const x of Array.isArray(rl) ? rl : achar(rl, o => o.idProcesso || o.codigoMateria)) {
       const t = textoSit(x), fim = x.dataDestituicao || x.dataFim || null;
+      const mat = x.codigoMateria || x.materia?.codigo; if (mat && !fim) relatores.set(String(mat), { id, orgao: x.siglaColegiado || x.colegiado?.sigla || null });
       const sit = /aprovad|deliberad|parecer (favoravel|aprovado)|relatorio aprovado/i.test(norm(t)) ? 'aprovada' : fim ? 'arquivada' : situacao(t, x.dataDesignacao || ultimaData(x), dias);
       contar(A, 'rel', sit);
     }
@@ -262,6 +264,6 @@ const blocos = {}; { const cont = {}; for (const a of atuais.values()) if (a.par
 
 await analisar({
   casa: 'senado', prefixo: 'senado-', V, atuais, fpa, comissoes, cfg, OUT,
-  metaExtra: { amostra: !!FIXTURES, legislatura: null, anos, blocos, fpa: fpa.size ? { titulo: 'Frente Parlamentar da Agropecuária (senadores)', fonte: fonteFPA, membros: fpa.size } : null },
-  fotoPadrao: id => `https://www.senado.leg.br/senadores/img/fotos-oficiais/senador${id}.jpg`, autorias, extrasDep
+  metaExtra: { amostra: !!FIXTURES, legislatura: null, anos, blocos, instagram: IG.status || null, fpa: fpa.size ? { titulo: 'Frente Parlamentar da Agropecuária (senadores)', fonte: fonteFPA, membros: fpa.size } : null },
+  fotoPadrao: id => `https://www.senado.leg.br/senadores/img/fotos-oficiais/senador${id}.jpg`, autorias, extrasDep, relatores
 });
