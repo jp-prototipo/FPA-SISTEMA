@@ -4,7 +4,7 @@
 // A senha é a variável de ambiente ADMIN_SENHA, configurada no painel do Netlify.
 import { getStore } from '@netlify/blobs';
 
-const vazio = () => ({ props: {}, votacoes: {}, destaques: {}, sessoes: {}, acompanhadas: {}, historico: [] });
+const vazio = () => ({ props: {}, votacoes: {}, destaques: {}, sessoes: {}, acompanhadas: {}, posts: {}, redes: {}, historico: [] });
 const json = (d, status = 200) => new Response(JSON.stringify(d), { status, headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' } });
 const POS = new Set(['favoravel', 'contraria', 'indiferente', 'S', 'N', null]);
 const limpa = (s, n = 500) => (s == null ? null : String(s).slice(0, n));
@@ -70,6 +70,16 @@ export default async (req) => {
     case 'acompanhar': // proposição adicionada manualmente à lista
       if (b.remover) delete dados.acompanhadas[chave];
       else dados.acompanhadas[chave] = { rotulo: limpa(b.rotulo, 60), ementa: limpa(b.ementa, 600), autor, em };
+      break;
+    case 'post': { // publicação de rede social registrada para um parlamentar
+      const lista = dados.posts[chave] ||= [];
+      if (b.remover != null) dados.posts[chave] = lista.filter(x => x.id !== b.remover);
+      else for (const x of (b.itens || []).slice(0, 200)) lista.unshift({ id: Math.random().toString(36).slice(2, 10), texto: limpa(x.texto, 3000), link: limpa(x.link, 400), data: limpa(x.data, 20), rede: limpa(x.rede, 20) || 'instagram', autor, em });
+      dados.posts[chave] = dados.posts[chave].slice(0, 1000);
+      break;
+    }
+    case 'rede': // corrige ou adiciona o perfil de rede social
+      dados.redes[chave] = { ...(dados.redes[chave] || {}), [limpa(b.rede, 20)]: limpa(b.url, 300) };
       break;
     default: return json({ erro: 'Tipo inválido' }, 400);
   }

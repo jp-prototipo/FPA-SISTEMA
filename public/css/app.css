@@ -193,3 +193,16 @@ dialog .acoes{display:flex;justify-content:flex-end;gap:10px}
 body[data-casa=senado]{--mata:#0F2E57;--mata2:#173D6E;--mata3:#2A5A94;--palha:#EEF1F5;--papel:#FBFCFD;--linha:#D3DAE3;--linha2:#E3E8EE;--tinta:#16202C;--tinta2:#4A5666;--tinta3:#6B7686;--cab:#E9EEF4;--hover:#F2F5F9;--marca-claro:#B7C8DD;--aba:#C3D2E4}
 body[data-casa=senado] .cloud{background:#F1F4F8}
 .casa-tag{font-size:12px;font-weight:600;padding:2px 8px;border-radius:999px;background:rgba(255,255,255,.12);color:#fff;margin-left:6px}
+
+.busca-ac{position:relative}
+.busca-ac input{width:100%}
+.ac-lista{position:absolute;z-index:15;left:0;right:0;top:calc(100% + 4px);background:var(--papel);border:1px solid var(--linha);border-radius:10px;box-shadow:0 10px 24px rgba(15,40,30,.14);max-height:340px;overflow:auto}
+.ac-lista button{display:block;width:100%;text-align:left;padding:10px 12px;border:0;border-bottom:1px solid var(--linha2);background:transparent;font:inherit;font-size:13.5px;cursor:pointer;color:var(--tinta)}
+.ac-lista button:hover,.ac-lista button.ativo{background:var(--hover)}
+.ac-lista button b{font-family:var(--display)}
+.redes{display:flex;flex-wrap:wrap;gap:8px}
+.redes a{display:inline-flex;align-items:center;gap:6px;padding:4px 10px;border-radius:999px;border:1px solid var(--linha);background:#fff;text-decoration:none;color:var(--tinta);font-size:13px;font-weight:500}
+.redes a:hover{border-color:var(--mata3)}
+.post{padding:12px 0;border-bottom:1px solid var(--linha2);font-size:14px;line-height:1.5}
+.post:last-child{border-bottom:0}
+.comp{display:grid;grid-template-columns:170px 1fr 1fr;gap:6px 14px;align-items:center;font-size:13px}

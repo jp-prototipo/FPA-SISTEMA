@@ -1,6 +1,6 @@
 // Posições da FPA gravadas pela equipe (API /api/posicoes no Netlify).
 // Fora do Netlify (teste local), grava no próprio navegador para demonstração.
-const VAZIO = () => ({ props: {}, votacoes: {}, destaques: {}, sessoes: {}, acompanhadas: {}, historico: [] });
+const VAZIO = () => ({ props: {}, votacoes: {}, destaques: {}, sessoes: {}, acompanhadas: {}, posts: {}, redes: {}, historico: [] });
 const cache = {};
 let modoLocal = false;
 const sess = { get nome() { return sessionStorage.getItem('radar-nome') || ''; }, get senha() { return sessionStorage.getItem('radar-senha') || ''; } };
@@ -58,6 +58,8 @@ function aplicar(d, b) {
   }
   if (b.tipo === 'sessao') { if (b.remover) delete d.sessoes[b.chave]; else d.sessoes[b.chave] = { data: b.data, titulo: b.titulo, itens: b.itens || [], autor, em }; }
   if (b.tipo === 'acompanhar') { if (b.remover) delete d.acompanhadas[b.chave]; else d.acompanhadas[b.chave] = { rotulo: b.rotulo, ementa: b.ementa, autor, em }; }
+  if (b.tipo === 'post') { d.posts ||= {}; const l = d.posts[b.chave] ||= []; if (b.remover != null) d.posts[b.chave] = l.filter(x => x.id !== b.remover); else for (const x of b.itens || []) l.unshift({ id: Math.random().toString(36).slice(2, 10), ...x, rede: x.rede || 'instagram', autor, em }); }
+  if (b.tipo === 'rede') { d.redes ||= {}; d.redes[b.chave] = { ...(d.redes[b.chave] || {}), [b.rede]: b.url }; }
   d.historico = [{ tipo: b.tipo, chave: b.chave, pos: b.pos ?? null, autor, em }, ...(d.historico || [])].slice(0, 300);
 }
 

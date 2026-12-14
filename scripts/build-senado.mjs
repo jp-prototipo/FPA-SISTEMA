@@ -6,7 +6,7 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { analisar, classificarTexto } from './lib/analise.mjs';
+import { analisar, classificarTexto, redesDe, temasDasFalas } from './lib/analise.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const OUT = path.join(ROOT, 'public', 'data');
@@ -174,8 +174,17 @@ await pool([...atuais.keys()], 4, async id => {
   if (A.n) autorias.set(id, A);
 });
 log('autorias:', autorias.size, 'senadores com matérias');
+// redes sociais e temas dos pronunciamentos dos últimos 12 meses
+const extrasDep = new Map(), desde = new Date(Date.now() - 365 * 864e5).toISOString().slice(0, 10).replace(/-/g, ''), ateHoje = new Date().toISOString().slice(0, 10).replace(/-/g, '');
+await pool([...atuais.keys()], 4, async id => {
+  const det = await get(`/senador/${id}.json`);
+  const urls = (JSON.stringify(det || {}).match(/https?:\/\/[^"\s]+|(?:www\.)?(?:instagram|twitter|x|facebook|youtube|tiktok)\.com\/[^"\s]+/gi) || []).filter(u => /instagram|twitter|x\.com|facebook|youtube|tiktok/i.test(u));
+  const d = await get(`/senador/${id}/discursos.json?dataInicio=${desde}&dataFim=${ateHoje}`);
+  const textos = achar(d, o => o.TextoResumo || o.Indexacao).map(o => `${o.TextoResumo || ''} ${o.Indexacao || ''}`);
+  extrasDep.set(id, { redes: redesDe(urls), falas: temasDasFalas(cfg, textos) });
+});
 await analisar({
   casa: 'senado', prefixo: 'senado-', V, atuais, fpa, comissoes, cfg, OUT,
   metaExtra: { amostra: !!FIXTURES, legislatura: null, anos, fpa: fpa.size ? { titulo: 'Frente Parlamentar da Agropecuária (senadores)', fonte: fonteFPA, membros: fpa.size } : null },
-  fotoPadrao: id => `https://www.senado.leg.br/senadores/img/fotos-oficiais/senador${id}.jpg`, autorias
+  fotoPadrao: id => `https://www.senado.leg.br/senadores/img/fotos-oficiais/senador${id}.jpg`, autorias, extrasDep
 });

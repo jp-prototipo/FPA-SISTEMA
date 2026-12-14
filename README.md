@@ -55,6 +55,10 @@ Para liberar a edição, no Netlify vá em **Site configuration → Environment 
 
 Depois de criar as variáveis, faça um novo deploy (**Deploys → Trigger deploy**). Quem só consulta o site não precisa de senha.
 
+## Redes sociais
+
+Os perfis oficiais (Instagram, X, Facebook, YouTube) vêm dos dados abertos da Câmara e do Senado. No perfil de cada parlamentar, a equipe pode colar legendas de publicações; o sistema classifica os temas e compara com os discursos no plenário. A leitura automática de publicações do Instagram exige acesso autorizado pela Meta (por exemplo, a Meta Content Library, para instituições aprovadas) ou um fornecedor de dados contratado; quando houver esse acesso, os dados entram na mesma estrutura (tipo `post` da API `/api/posicoes`).
+
 ## Rodar no computador
 
 ```
@@ -65,6 +69,7 @@ npm run dev       # abre em http://localhost:8080
 
 ## Ajustes que a equipe da FPA deve fazer
 
+- **Núcleo da FPA:** em `config/config.json`, bloco `nucleoFPA`, ficam os nomes cujo voto majoritário define a orientação histórica da frente (hoje: Pedro Lupion, Arnaldo Jardim, Tião Medeiros, Zé Vitor, Pezenti e Evair de Melo na Câmara; Tereza Cristina e Jaime Bagattoli no Senado). A tela Metodologia mostra com quem cada nome foi associado.
 - **Senadores da FPA:** a API da Câmara só lista deputados. Informe os senadores membros em `config/fpa-senadores.json` (códigos ou nomes). Enquanto a lista estiver vazia, o sistema procura a frente nas comissões do Senado e, se não achar, usa a posição da FPA na Câmara para a mesma proposição.
 - **Posição oficial por votação:** em `config/posicoes-fpa.json`, informe `"id-da-votacao": "Sim"` ou `"Não"` (ou `null` para excluir). Sem isso, o sistema usa o voto da maioria dos membros da FPA, desde que pelo menos 60% deles tenham votado no mesmo sentido.
 - **O que conta como votação do agro:** palavras-chave e temas em `config/config.json`.

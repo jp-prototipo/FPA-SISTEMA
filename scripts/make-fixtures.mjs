@@ -20,10 +20,11 @@ const partidos = [['PF', 40, .12, 1], ['PA', 68, .18, 1], ['PB', 62, .30, 1], ['
 const nomes = ['Ana', 'Bruno', 'Carla', 'Diego', 'Elisa', 'Fábio', 'Gisele', 'Hugo', 'Íris', 'João', 'Karen', 'Luís', 'Marta', 'Nelson', 'Olga', 'Paulo', 'Raquel', 'Sérgio', 'Tânia', 'Ulisses', 'Vera', 'Wagner', 'Yara', 'Zeca'];
 const sobren = ['Almeida', 'Barros', 'Campos', 'Duarte', 'Esteves', 'Farias', 'Gouveia', 'Haddad', 'Lacerda', 'Moraes', 'Nogueira', 'Oliveira', 'Pacheco', 'Queiroz', 'Ribeiro', 'Siqueira', 'Teixeira', 'Valente', 'Xavier', 'Zanetti'];
 const ufs = ['MT', 'GO', 'MS', 'PR', 'RS', 'SC', 'SP', 'MG', 'BA', 'PA', 'TO', 'MA', 'PE', 'CE', 'RJ', 'AM', 'RO', 'PI', 'ES', 'DF'];
-const deps = []; let id = 200000;
+const deps = []; let id = 200000; const NUC = ['Pedro Lupion', 'Arnaldo Jardim', 'Tião Medeiros', 'Zé Vitor', 'Rafael Pezenti', 'Evair Vieira de Melo'];
 for (const [sigla, n, p, gov] of partidos) for (let i = 0; i < n; i++) {
   const al = Math.min(.97, Math.max(.03, p + (rnd() - .5) * .5));
-  deps.push({ id: ++id, nome: `${pick(nomes)} ${pick(sobren)}`, siglaPartido: sigla, siglaUf: pick(ufs), al, gov, urlFoto: null, email: null });
+  const nuc = sigla === 'PG' && i < NUC.length;
+  deps.push({ id: ++id, nome: nuc ? NUC[i] : `${pick(nomes)} ${pick(sobren)}`, siglaPartido: sigla, siglaUf: pick(ufs), al: nuc ? .97 : al, gov, urlFoto: null, email: null });
 }
 await put(API + '/legislaturas?itens=1&ordem=DESC&ordenarPor=id', [{ id: 57 }]);
 await put(API + '/deputados?itens=100&ordem=ASC&ordenarPor=nome', deps.map(({ al, gov, ...d }) => d));
@@ -90,6 +91,17 @@ for (const e of evs) {
   await put(`https://dadosabertos.camara.leg.br/arquivos/proposicoesTemas/json/proposicoesTemas-${ano}.json`, te);
   await put(`https://dadosabertos.camara.leg.br/arquivos/proposicoesAutores/json/proposicoesAutores-${ano}.json`, au);
 }
+{ // detalhe com redes sociais e discursos fictícios
+  const desdeF = new Date(Date.now() - 365 * 864e5).toISOString().slice(0, 10);
+  const frasesAgro = ['O crédito rural precisa chegar ao pequeno produtor e o Plano Safra deve ser ampliado.', 'Defendemos o seguro rural e a renegociação das dívidas do produtor rural.', 'O licenciamento ambiental não pode travar ferrovias e armazenagem.', 'O marco temporal garante segurança jurídica no campo.'];
+  const frasesOutras = ['A saúde pública precisa de mais recursos para os hospitais.', 'A segurança pública exige combate ao crime organizado.', 'A educação básica deve ser prioridade com escolas em tempo integral.'];
+  for (const d of deps) {
+    const nome = d.nome.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\s+/g, '');
+    await put(`${API}/deputados/${d.id}`, { dados: { id: d.id, redeSocial: rnd() < .8 ? [`https://www.instagram.com/${nome}`, `https://twitter.com/${nome}`] : [] } });
+    const n = Math.floor(rnd() * 12);
+    await put(`${API}/deputados/${d.id}/discursos?dataInicio=${desdeF}&ordenarPor=dataHoraInicio&ordem=DESC&itens=100&pagina=1`, Array.from({ length: n }, () => ({ transcricao: rnd() < d.al ? pick(frasesAgro) : pick(frasesOutras) })));
+  }
+}
 const coms = [['CAPADR', 'Comissão de Agricultura, Pecuária, Abastecimento e Desenvolvimento Rural', 51], ['CMADS', 'Comissão de Meio Ambiente e Desenvolvimento Sustentável', 27], ['CCJC', 'Comissão de Constituição e Justiça e de Cidadania', 66], ['CFT', 'Comissão de Finanças e Tributação', 41]];
 let oid = 5000;
 for (const [sigla, nome, n] of coms) {
@@ -105,7 +117,7 @@ const SEN = 'https://legis.senado.leg.br/dadosabertos';
 const putS = (p, d) => fs.writeFile(path.join(DIR, 'senado' + p.replace(/[^a-zA-Z0-9]+/g, '_') + '.json'), JSON.stringify(d));
 const sen = []; let sid = 7000;
 for (const [sigla, n, p] of [['PF', 7, .15], ['PA', 9, .2], ['PB', 8, .35], ['PE', 9, .55], ['PD', 10, .45], ['PC', 14, .72], ['PH', 10, .8], ['PG', 14, .9]])
-  for (let i = 0; i < n; i++) sen.push({ id: ++sid, nome: `${pick(nomes)} ${pick(sobren)}`, partido: sigla, uf: pick(ufs), al: Math.min(.97, Math.max(.03, p + (rnd() - .5) * .45)), gov: ['PF', 'PA', 'PB', 'PE'].includes(sigla) });
+  for (let i = 0; i < n; i++) sen.push({ id: ++sid, nome: sigla === 'PG' && i < 2 ? ['Tereza Cristina', 'Jaime Bagattoli'][i] : `${pick(nomes)} ${pick(sobren)}`, partido: sigla, uf: pick(ufs), al: Math.min(.97, Math.max(.03, p + (rnd() - .5) * .45)), gov: ['PF', 'PA', 'PB', 'PE'].includes(sigla) });
 await putS('/senador/lista/atual.json', { ListaParlamentarEmExercicio: { Parlamentares: { Parlamentar: sen.map(s => ({ IdentificacaoParlamentar: { CodigoParlamentar: String(s.id), NomeParlamentar: s.nome, SiglaPartidoParlamentar: s.partido, UfParlamentar: s.uf, UrlFotoParlamentar: null } })) } } });
 const colegs = [['1307', 'CRA', 'Comissão de Agricultura e Reforma Agrária', 17], ['50', 'CMA', 'Comissão de Meio Ambiente', 17], ['38', 'CAE', 'Comissão de Assuntos Econômicos', 27], ['34', 'CCJ', 'Comissão de Constituição, Justiça e Cidadania', 27], ['9999', 'FPAGRO', 'Frente Parlamentar Mista da Agropecuária', 0]];
 await putS('/comissao/lista/colegiados.json', { ListaColegiados: { Colegiados: { Colegiado: colegs.map(([Codigo, Sigla, Nome]) => ({ Codigo, Sigla, Nome })) } } });

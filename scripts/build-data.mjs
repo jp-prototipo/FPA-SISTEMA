@@ -8,7 +8,7 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { analisar, classificarTexto } from './lib/analise.mjs';
+import { analisar, classificarTexto, redesDe, temasDasFalas } from './lib/analise.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const OUT = path.join(ROOT, 'public', 'data');
@@ -238,6 +238,22 @@ for (const ano of anos) {
 }
 log('autorias:', autorias.size, 'deputados com proposições');
 
+// ---------- 4e. redes sociais e temas das falas dos últimos 12 meses ----------
+const desdeFalas = new Date(Date.now() - 365 * 864e5).toISOString().slice(0, 10);
+const extrasDep = new Map();
+await pool([...deputadosAtuais.keys()], 8, async id => {
+  const det = (await getJson(`${API}/deputados/${id}`, { optional: true }))?.dados || {};
+  const urls = [...(det.redeSocial || []), det.ultimoStatus?.urlWebsite].filter(Boolean);
+  let textos = [];
+  for (let pag = 1; pag <= 2; pag++) {
+    const j = await getJson(`${API}/deputados/${id}/discursos?dataInicio=${desdeFalas}&ordenarPor=dataHoraInicio&ordem=DESC&itens=100&pagina=${pag}`, { optional: true });
+    textos = textos.concat((j?.dados || []).map(x => x.transcricao || x.sumario || '').filter(Boolean));
+    if (!(j?.links || []).some(l => l.rel === 'next')) break;
+  }
+  extrasDep.set(id, { redes: redesDe(urls), falas: temasDasFalas(cfg, textos) });
+});
+log('redes e falas:', [...extrasDep.values()].filter(x => x.redes).length, 'com redes,', [...extrasDep.values()].filter(x => x.falas.n).length, 'com falas');
+
 // ---------- 5. normalização de todas as votações nominais ----------
 const V = [];
 for (const [id, lista] of votos) {
@@ -261,5 +277,5 @@ for (const [id, lista] of votos) {
 await analisar({
   casa: 'camara', prefixo: '', V, atuais: deputadosAtuais, fpa: membrosFPA, comissoes, cfg, OUT,
   metaExtra: { amostra: !!FIXTURES, legislatura, anos, fpa },
-  fotoPadrao: id => `https://www.camara.leg.br/internet/deputado/bandep/${id}.jpg`, propsExtras, autorias
+  fotoPadrao: id => `https://www.camara.leg.br/internet/deputado/bandep/${id}.jpg`, propsExtras, autorias, extrasDep
 });

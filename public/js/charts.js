@@ -60,7 +60,8 @@ export function contarPalavras(textos, { excluir = new Set(), lexico = null, soT
   const freq = new Map(), big = new Map(), docs = new Map(), temasCont = {};
   for (const t of textos) {
     const baixo = String(t).toLowerCase(), sa = semAcento(baixo);
-    for (const [k, tema] of chaves) if (sa.includes(k)) temasCont[tema] = (temasCont[tema] || 0) + 1;
+    const temasTexto = new Set(); for (const [k, tema] of chaves) if (sa.includes(k)) temasTexto.add(tema);
+    for (const tema of temasTexto) temasCont[tema] = (temasCont[tema] || 0) + 1;
     const toks = (baixo.match(/[a-zà-öø-ÿ]+/g) || []).filter(w => w.length >= 4 && !STOP.has(semAcento(w)) && !excluir.has(semAcento(w)));
     const vistos = new Set();
     toks.forEach((w, i) => {
@@ -72,13 +73,13 @@ export function contarPalavras(textos, { excluir = new Set(), lexico = null, soT
   const minDocs = Math.min(3, Math.max(1, Math.ceil(textos.length / 25)));
   const termos = [];
   const minBig = textos.length < 30 ? 2 : 3;
-  for (const [b, c] of big) { if (c < minBig || (docs.get(b) || 0) < minDocs) continue; const tema = temaDe(b) || temaDe(b.split(' ')[0]) || temaDe(b.split(' ')[1]); if (soTemas && !tema) continue; termos.push([b, c * (tema ? 2.4 : 1.5), tema]); }
+  for (const [b, c] of big) { if (c < minBig || (docs.get(b) || 0) < minDocs) continue; const tema = temaDe(b) || temaDe(b.split(' ')[0]) || temaDe(b.split(' ')[1]); if (soTemas && !tema) continue; termos.push([b, c * (tema ? 2.4 : 1.5), tema, c]); }
   const usados = new Set(termos.flatMap(([b]) => b.split(' ')));
   for (const [w, c] of freq) {
     if ((docs.get(w) || 0) < minDocs) continue;
     const tema = temaDe(w);
     if (!tema && (soTemas || VERBAL.test(semAcento(w)) || w.length < 6)) continue;
-    termos.push([w, (usados.has(w) ? c * 0.5 : c) * (tema ? 1.8 : 1), tema]);
+    termos.push([w, (usados.has(w) ? c * 0.5 : c) * (tema ? 1.8 : 1), tema, c]);
   }
   const top = termos.filter(([, c]) => c >= 2).sort((a, b) => b[1] - a[1]).slice(0, 55);
   return { termos: top, temas: Object.entries(temasCont).sort((a, b) => b[1] - a[1]) };
@@ -88,10 +89,10 @@ export function nuvem(termos, selecionado) {
   if (!termos.length) return '<div class="empty">Sem falas suficientes sobre temas acompanhados para montar a nuvem.</div>';
   const max = termos[0][1], min = termos[termos.length - 1][1];
   const embaralhado = [...termos].sort((a, b) => (a[0].length * 7 + a[0].charCodeAt(0)) % 11 - (b[0].length * 7 + b[0].charCodeAt(0)) % 11);
-  return embaralhado.map(([t, c, tema]) => {
+  return embaralhado.map(([t, c, tema, bruto]) => {
     const f = max === min ? 1 : (Math.sqrt(c) - Math.sqrt(min)) / (Math.sqrt(max) - Math.sqrt(min));
     const sel = t === selecionado;
     const cor = sel ? '#B7791F' : tema ? 'var(--mata)' : '#6E7A72';
-    return `<button type="button" data-termo="${esc(t)}" data-tip="${esc(t)}${tema ? ' · ' + esc(tema) : ''}" style="font-size:${(13 + f * 30).toFixed(0)}px;font-weight:${tema || f > .45 ? 700 : 500};color:${cor};${sel ? 'text-decoration:underline' : ''}">${esc(t)}</button>`;
+    return `<button type="button" data-termo="${esc(t)}" data-tip="${esc(t)}: ${bruto} ${bruto === 1 ? 'menção' : 'menções'}${tema ? ' · ' + esc(tema) : ''}" style="font-size:${(13 + f * 30).toFixed(0)}px;font-weight:${tema || f > .45 ? 700 : 500};color:${cor};${sel ? 'text-decoration:underline' : ''}">${esc(t)}</button>`;
   }).join('');
 }

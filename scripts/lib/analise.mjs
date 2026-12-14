@@ -21,7 +21,28 @@ export function oriPartido(o, partido) {
   return k ? o[k] : null;
 }
 const sig = z => 1 / (1 + Math.exp(-z));
+function lev(a, b) { const m = a.length, n = b.length, d = Array.from({ length: m + 1 }, (_, i) => [i]); for (let j = 1; j <= n; j++) d[0][j] = j;
+  for (let i = 1; i <= m; i++) for (let j = 1; j <= n; j++) d[i][j] = Math.min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1)); return d[m][n]; }
+const LIGA = new Set(['de', 'da', 'do', 'das', 'dos', 'e']);
+// todas as palavras do nome procurado aparecem no nome do parlamentar (tolera pequenos erros de grafia)
+export function nomeBate(procurado, nome) {
+  const a = norm(procurado).split(/\s+/).filter(w => !LIGA.has(w)), b = norm(nome).split(/\s+/).filter(w => !LIGA.has(w));
+  return a.length > 0 && a.every(w => b.some(x => x === w || (w.length >= 6 && lev(w, x) <= 2)));
+}
 // classifica um texto (ementa) nas categorias e nos temas do agro
+// redes sociais a partir de uma lista de endereços
+export function redesDe(urls) {
+  const r = {}; for (const u of urls || []) { const s = String(u).trim(); if (!s) continue; const l = s.toLowerCase();
+    const k = l.includes('instagram') ? 'instagram' : (l.includes('twitter.com') || l.includes('x.com/')) ? 'x' : l.includes('facebook') ? 'facebook' : l.includes('youtube') ? 'youtube' : l.includes('tiktok') ? 'tiktok' : null;
+    if (k && !r[k]) r[k] = s.startsWith('http') ? s : 'https://' + s; }
+  return Object.keys(r).length ? r : null;
+}
+// temas citados num conjunto de falas: quantas falas mencionam cada tema (categorias e temas do agro)
+export function temasDasFalas(cfg, textos) {
+  const lex = [...Object.entries(cfg.taxonomia), ...Object.entries(cfg.categorias).map(([k, c]) => [k, k === 'Agro e abastecimento' ? [...(c.palavras || []), ...cfg.palavrasChaveAgro] : (c.palavras || [])])].map(([t, ks]) => [t, ks.map(norm)]);
+  const cont = {}; for (const tx of textos) { const t = norm(tx); for (const [tema, ks] of lex) if (ks.some(k => t.includes(k))) cont[tema] = (cont[tema] || 0) + 1; }
+  return { n: textos.length, temas: cont };
+}
 export function classificarTexto(cfg, texto, temasOficiais = []) {
   const t = norm(texto), tOf = temasOficiais.map(norm);
   const cats = Object.entries(cfg.categorias).filter(([, c]) => (c.temas || []).some(x => tOf.includes(norm(x))) || (c.palavras || []).some(p => t.includes(norm(p)))).map(([k]) => k);
@@ -59,13 +80,20 @@ export function ajustar(X, y, w0, lambda, iters = 12) {
 const prever = (w, x) => { let z = 0; for (let k = 0; k < w.length; k++) z += w[k] * x[k]; return z; };
 
 // ---------- análise ----------
-export async function analisar({ casa, prefixo, V, atuais, fpa, comissoes, cfg, OUT, metaExtra = {}, fotoPadrao, propsExtras = [], autorias = new Map() }) {
+export async function analisar({ casa, prefixo, V, atuais, fpa, comissoes, cfg, OUT, metaExtra = {}, fotoPadrao, propsExtras = [], autorias = new Map(), extrasDep = new Map() }) {
   const log = (...a) => console.log(`[${casa}]`, ...a);
   const M = cfg.modelo || { lambdaGlobal: 1, lambdaPartido: 20, lambdaIndividual: 8, kOffset: 8, fracaoTeste: 0.2 };
   const cats = Object.entries(cfg.categorias).map(([nome, c]) => ({ nome, temas: (c.temas || []).map(norm), pal: (c.palavras || []).map(norm) }));
   const kwAgro = cfg.palavrasChaveAgro.map(norm), temasAgro = cfg.temasCamaraAgro.map(norm);
   const taxo = Object.entries(cfg.taxonomia).map(([t, ks]) => [t, ks.map(norm)]);
   const minFPA = casa === 'senado' ? 5 : cfg.votosMinimosFPA;
+  // núcleo da FPA: lideranças cujo voto majoritário define a orientação histórica
+  const nomesNucleo = cfg.nucleoFPA?.[casa] || [], minNucleo = cfg.nucleoFPA?.minimoVotos?.[casa] ?? 2;
+  const nomesVistos = new Map(); for (const v of V) for (const x of v.lista) if (x.nome && !nomesVistos.has(x.dep)) nomesVistos.set(x.dep, x.nome);
+  for (const [id, a] of atuais) if (a.nome && !nomesVistos.has(id)) nomesVistos.set(id, a.nome);
+  const nucleo = nomesNucleo.map(n => { const hits = [...nomesVistos].filter(([, nome]) => nomeBate(n, nome)); return { procurado: n, ids: hits.map(([id]) => id), nomes: hits.map(([, nome]) => nome) }; });
+  const idsNucleo = new Set(nucleo.flatMap(x => x.ids));
+  log('núcleo FPA:', nucleo.map(x => `${x.procurado} → ${x.nomes.join('/') || 'NÃO ENCONTRADO'}`).join('; '));
 
   // 1. classificação e orientações canônicas
   for (const v of V) {
@@ -85,9 +113,13 @@ export async function analisar({ casa, prefixo, V, atuais, fpa, comissoes, cfg, 
     // posição FPA (só votações do agro)
     let s = 0, n = 0; for (const x of v.lista) { if (!fpa.has(x.dep)) continue; const c = asNS(x.c); if (c === 'S') s++; else if (c === 'N') n++; }
     v.fpaSim = s; v.fpaNao = n; v.pos = null;
+    let ns = 0, nn = 0; for (const x of v.lista) { if (!idsNucleo.has(x.dep)) continue; const c = asNS(x.c); if (c === 'S') ns++; else if (c === 'N') nn++; }
+    v.nucleoSim = ns; v.nucleoNao = nn;
+    v.nucleoPos = ns + nn >= minNucleo && ns !== nn ? (ns > nn ? 'S' : 'N') : null;
     const porProp = v.posProp !== undefined && (v.tipo === 'merito' || /urgencia/.test(v.texto));
     if (v.posManual !== undefined) { v.pos = v.posManual; v.posFonte = v.posManualFonte || 'manual'; }
     else if (porProp) { v.pos = v.posProp; v.posFonte = 'painel FPA'; }
+    else if (v.agro && v.nucleoPos) { v.pos = v.nucleoPos; v.posFonte = 'núcleo FPA'; }
     else if (!v.agro) v.posFonte = 'fora do agro';
     else if (s + n >= minFPA && Math.max(s, n) / (s + n) >= cfg.consensoMinimoFPA) { v.pos = s >= n ? 'S' : 'N'; v.posFonte = 'inferida'; }
     else if (v.posExterna && v.tipo === 'merito') { v.pos = v.posExterna; v.posFonte = 'Câmara'; }
@@ -233,7 +265,8 @@ export async function analisar({ casa, prefixo, V, atuais, fpa, comissoes, cfg, 
       pres: pct(s.pres, s.presN), presGeral: presG, temas: s.temas, negociavel: negoc.has(id),
       fontes, fontesCat, w: (F.wI.get(id) || F.wP.get(a?.partido) || F.wG).map(r2),
       off: Object.fromEntries(Object.entries(off).filter(([, z]) => Math.abs(z) >= 0.05).map(([c, z]) => [c, r2(z)])),
-      autoria: autorias.get(id) || null
+      autoria: autorias.get(id) || null,
+      redes: extrasDep.get(id)?.redes || null, falas: extrasDep.get(id)?.falas || null
     };
   }).sort((a, b) => a.nome.localeCompare(b.nome, 'pt'));
 
@@ -281,13 +314,14 @@ export async function analisar({ casa, prefixo, V, atuais, fpa, comissoes, cfg, 
   for (const v of agro) { const arr = new Array(idx.length).fill('-'); for (const x of v.lista) if (posI.has(x.dep) && x.c) arr[posI.get(x.dep)] = x.c; votosOut[v.id] = arr.join(''); }
   const votacoesOut = [...agro].reverse().map(v => ({
     id: v.id, data: v.data, orgao: v.orgao, descricao: v.descricao, aprovacao: v.aprov, prop: v.prop, temasCamara: v.temasOficiais || [], temas: v.temas, cats: v.cats, tipo: v.tipo, peso: v.peso,
-    orient: v.orient, fpaSim: v.fpaSim, fpaNao: v.fpaNao, pos: v.pos, posFonte: v.posFonte, placar: v.placar, fpaVenceu: v.fpaVenceu
+    orient: v.orient, fpaSim: v.fpaSim, fpaNao: v.fpaNao, nucleoSim: v.nucleoSim, nucleoNao: v.nucleoNao, nucleoPos: v.nucleoPos, pos: v.pos, posFonte: v.posFonte, placar: v.placar, fpaVenceu: v.fpaVenceu
   }));
   const contagemCats = {}; for (const v of V) for (const c of v.cats) contagemCats[c] = (contagemCats[c] || 0) + 1;
   await fs.mkdir(OUT, { recursive: true });
   const w = (f, d) => fs.writeFile(path.join(OUT, prefixo + f), JSON.stringify(d));
   await w('meta.json', {
     casa, geradoEm: new Date().toISOString(), ...metaExtra,
+    nucleo: nucleo.map(x => ({ procurado: x.procurado, nomes: x.nomes, ids: x.ids })),
     totais: { votacoes: V.length, nominais: V.length, agro: agro.length, comPosicao: agro.filter(v => v.pos).length, deputados: atuais.size },
     taxonomia: Object.keys(cfg.taxonomia), categorias: catsRadar.filter(c => c !== 'Todas' && contagemCats[c]), contagemCats,
     lexico: { categorias: Object.fromEntries(Object.entries(cfg.categorias).map(([k, c]) => [k, k === 'Agro e abastecimento' ? [...new Set([...(c.palavras || []), ...cfg.palavrasChaveAgro])] : (c.palavras || [])])), agro: cfg.taxonomia },
@@ -306,7 +340,8 @@ export async function analisar({ casa, prefixo, V, atuais, fpa, comissoes, cfg, 
   for (const v of agro) {
     if (!v.prop?.id) continue;
     const k = String(v.prop.id), o = props.get(k) || { id: k, rotulo: v.prop.rotulo, ementa: v.prop.ementa || '', ano: null, temas: v.temas, cats: v.cats, votacoes: 0, ultima: null };
-    o.votacoes++; if (!o.ultima || v.data >= o.ultima.data) o.ultima = { id: v.id, data: v.data, pos: v.pos, fpaVenceu: v.fpaVenceu, placar: v.placar, tipo: v.tipo };
+    o.votacoes++; if (!o.ultima || v.data >= o.ultima.data) o.ultima = { id: v.id, data: v.data, pos: v.pos, posFonte: v.posFonte, nucleoPos: v.nucleoPos, fpaVenceu: v.fpaVenceu, placar: v.placar, tipo: v.tipo };
+    if (v.tipo === 'merito' && v.nucleoPos && (!o.nucleo || v.data >= o.nucleo.data)) o.nucleo = { pos: v.nucleoPos, data: v.data, sim: v.nucleoSim, nao: v.nucleoNao };
     if (!o.temas?.length) o.temas = v.temas; props.set(k, o);
   }
   await w('proposicoes.json', [...props.values()].sort((a, b) => ((b.ultima?.data || '') + b.id).localeCompare((a.ultima?.data || '') + a.id)));

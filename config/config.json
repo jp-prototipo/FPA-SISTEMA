@@ -391,5 +391,24 @@
     "lambdaIndividual": 8,
     "kOffset": 8,
     "fracaoTeste": 0.2
+  },
+  "nucleoFPA": {
+    "_instrucoes": "Lideranças cujo voto majoritário define a orientação histórica da FPA quando não há posição registrada pela equipe. Use o nome parlamentar.",
+    "camara": [
+      "Pedro Lupion",
+      "Arnaldo Jardim",
+      "Tião Medeiros",
+      "Zé Vitor",
+      "Pezenti",
+      "Evair de Melo"
+    ],
+    "senado": [
+      "Tereza Cristina",
+      "Jaime Bagattoli"
+    ],
+    "minimoVotos": {
+      "camara": 2,
+      "senado": 1
+    }
   }
 }
