@@ -127,3 +127,12 @@ A mesma leitura traz as 12 publicações mais recentes de cada perfil (legenda, 
 5. No Netlify, crie as variáveis IG_USER_ID (esse ID) e IG_TOKEN (o token) e faça um novo deploy.
 
 Só aparecem seguidores de contas profissionais. Os perfis são lidos dos links oficiais e das correções feitas pela equipe no perfil do parlamentar.
+
+## Leitura por IA na Indicação
+
+O botão "Ler com IA e indicar" envia o texto do projeto e o perfil dos 40 parlamentares mais bem avaliados pelo sistema para o Claude (Anthropic), que devolve um resumo, pontos sensíveis, posição sugerida e os 5 nomes com melhor perfil, com justificativa. Só funciona para quem está logado.
+
+1. Crie uma conta em console.anthropic.com e, em API Keys, gere uma chave.
+2. No Netlify, crie a variável ANTHROPIC_API_KEY com essa chave (opcional: ANTHROPIC_MODEL para trocar o modelo) e faça um novo deploy.
+
+Cada leitura custa alguns centavos de dólar, cobrados na conta da Anthropic.

@@ -8,7 +8,7 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { analisar, classificarTexto, redesDe, temasDasFalas } from './lib/analise.mjs';
+import { analisar, classificarTexto, redesDe, temasDasFalas, nomeBate } from './lib/analise.mjs';
 import { situacao, novoAut, contar, addCargo, anoLegislatura, forcaDeVoto, votosEleicao, finalizar, TIPOS_AUTORIA } from './lib/autoridade.mjs';
 import { seguidoresInstagram, usuarioInstagram } from './lib/instagram.mjs';
 
@@ -113,6 +113,13 @@ if (fpa) {
   const m = await apiAll(`/frentes/${fpa.id}/membros`);
   for (const d of m) membrosFPA.set(Number(d.id), d.titulo || 'Membro');
   fpa.membros = membrosFPA.size;
+}
+// cargos da diretoria definidos pela equipe (config.cargosFPA) têm prioridade
+for (const [nome, cargo] of Object.entries(cfg.cargosFPA?.camara || {})) {
+  const hit = [...deputadosAtuais.values()].find(d => nomeBate(nome, d.nome));
+  if (hit) { membrosFPA.set(hit.id, cargo); log('FPA: cargo da equipe', nome, '→', cargo); } else log('FPA: cargo da equipe sem deputado correspondente:', nome);
+}
+if (fpa) {
   log('FPA', fpa.id, fpa.titulo, membrosFPA.size, 'membros');
 } else log('aviso: FPA não encontrada; a posição FPA usará só config/posicoes-fpa.json');
 
@@ -262,6 +269,7 @@ log('redes e falas:', [...extrasDep.values()].filter(x => x.redes).length, 'com 
 
 // ---------- 4f. índice de autoridade: autoria, relatoria, tempo de casa, cargos, votos ----------
 const CA = cfg.autoridade || {};
+let eleicaoStatus = null;
 const AUT = new Map([...deputadosAtuais.keys()].map(id => [id, novoAut()]));
 const relatores = new Map(); // proposição → relator mais recente (do arquivo anual de proposições)
 if (!FIXTURES) {
@@ -304,8 +312,9 @@ if (!FIXTURES) {
     const id = Number(g(x, 'parlamentar.id') || String(g(x, 'parlamentar.uri') || '').split('/').pop()), A = AUT.get(id); if (!A) continue;
     addCargo(A, { titulo: g(x, 'titulo') || 'Líder', orgao: g(x, 'bancada.nome') || 'Liderança', sigla: g(x, 'bancada.nome'), inicio: g(x, 'dataInicio'), fim: g(x, 'dataFim') });
   }
-  const eleicao = await votosEleicao({ eleicoes: CA.eleicoes, cargo: 'cargoCamara', atuais: deputadosAtuais, log });
+  eleicaoStatus = null; const eleicao = await votosEleicao({ eleicoes: CA.eleicoes, cargo: 'cargoCamara', atuais: deputadosAtuais, log });
   for (const [id, e] of eleicao) AUT.get(id).eleicao = e;
+  eleicaoStatus = eleicao.status;
 } else {
   // dados de exemplo: números fictícios só para mostrar a tela
   let sd = 7; const r = () => (sd = (sd * 16807) % 2147483647) / 2147483647;
@@ -369,6 +378,6 @@ log('autoridade calculada para', AUT.size, 'deputados');
 
 await analisar({
   casa: 'camara', prefixo: '', V, atuais: deputadosAtuais, fpa: membrosFPA, comissoes, cfg, OUT,
-  metaExtra: { amostra: !!FIXTURES, legislatura, anos, fpa, blocos, instagram: IG.status || null },
+  metaExtra: { amostra: !!FIXTURES, legislatura, anos, fpa, blocos, instagram: IG.status || null, tse: eleicaoStatus },
   fotoPadrao: id => `https://www.camara.leg.br/internet/deputado/bandep/${id}.jpg`, propsExtras, autorias, extrasDep, relatores
 });

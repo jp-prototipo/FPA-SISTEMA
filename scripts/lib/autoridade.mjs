@@ -85,7 +85,7 @@ export function forcaDeVoto(V, ids) {
 // votos na eleição: arquivos públicos de resultado do TSE (um por UF)
 const UFS = 'AC AL AP AM BA CE DF ES GO MA MT MS MG PA PB PR PE PI RJ RN RS RO RR SC SP SE TO'.split(' ');
 export async function votosEleicao({ eleicoes = [], cargo, atuais, log = () => {} }) {
-  const out = new Map();
+  const out = new Map(); out.status = { ufs: 0, falhas: [], encontrados: 0, em: new Date().toISOString() };
   for (const el of eleicoes) {
     const c = el[cargo]; if (!c || !el.url) continue;
     let ok = 0;
@@ -93,7 +93,7 @@ export async function votosEleicao({ eleicoes = [], cargo, atuais, log = () => {
       const daUF = [...atuais.values()].filter(a => a.uf === uf && !out.has(a.id)); if (!daUF.length) continue;
       const url = el.url.replaceAll('{uf}', uf.toLowerCase()).replaceAll('{cargo}', c);
       let j = null;
-      try { const ctrl = new AbortController(); const t = setTimeout(() => ctrl.abort(), 60000); const r = await fetch(url, { signal: ctrl.signal }); clearTimeout(t); if (r.ok) j = await r.json(); } catch {}
+      try { const ctrl = new AbortController(); const t = setTimeout(() => ctrl.abort(), 60000); const r = await fetch(url, { signal: ctrl.signal, headers: { accept: 'application/json', 'user-agent': 'Mozilla/5.0 (RadarFPA; dados abertos)' } }); clearTimeout(t); if (r.ok) j = await r.json(); else out.status.falhas.push(`${uf}: HTTP ${r.status}`); } catch (e) { out.status.falhas.push(`${uf}: ${e.message}`); }
       const cands = (j?.cand || []).map(x => ({ nome: x.nm || x.nmu || '', votos: Number(String(x.vap ?? '0').replace(/\D/g, '')) || 0, pct: parseFloat(String(x.pvap ?? '').replace(',', '.')) || null, eleito: /^s/i.test(String(x.e || '')) }));
       if (!cands.length) continue; ok++;
       for (const a of daUF) {
@@ -101,7 +101,8 @@ export async function votosEleicao({ eleicoes = [], cargo, atuais, log = () => {
         if (hits[0]) out.set(a.id, { votos: hits[0].votos, pct: hits[0].pct, eleito: hits[0].eleito, ano: el.ano });
       }
     }
-    log(`votos na eleição de ${el.ano}: ${ok} UFs lidas, ${out.size} parlamentares encontrados`);
+    out.status.ufs += ok; out.status.encontrados = out.size; out.status.falhas = out.status.falhas.slice(0, 8);
+    log(`votos na eleição de ${el.ano}: ${ok} UFs lidas, ${out.size} parlamentares encontrados${out.status.falhas.length ? ' (falhas: ' + out.status.falhas.slice(0, 3).join('; ') + ')' : ''}`);
   }
   return out;
 }

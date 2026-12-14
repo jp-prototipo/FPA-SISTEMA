@@ -98,6 +98,7 @@ if (!fpa.size) {
   const f = colegiados.find(x => /frente/.test(norm(x.Nome)) && /agropecu/.test(norm(x.Nome)));
   if (f) { for (const m of await membrosDe(f.Codigo)) if (atuais.has(m.id)) fpa.set(m.id, m.cargo || 'Membro'); if (fpa.size) fonteFPA = `colegiado ${f.Sigla} do Senado`; }
 }
+for (const [nome, cargo] of Object.entries(cfg.cargosFPA?.senado || {})) { const hit = [...atuais.values()].find(x => nomeBate(nome, x.nome)); if (hit) fpa.set(hit.id, cargo); }
 log('FPA no Senado:', fpa.size, 'senadores', fonteFPA ? `(${fonteFPA})` : '(sem lista: cadastre em config/fpa-senadores.json)');
 
 // ---------- 2b. pauta do plenário (mês atual e próximo) ----------
@@ -196,6 +197,7 @@ await pool([...atuais.keys()], 4, async id => {
 });
 // índice de autoridade: autorias e relatorias com situação, tempo de casa, cargos, lideranças e votos
 const CA = cfg.autoridade || {}, dias = CA.diasParada || 180;
+let eleicaoStatus = null;
 const AUT = new Map([...atuais.keys()].map(id => [id, novoAut()]));
 const relatores = new Map(); // matéria → relator com relatoria em aberto
 const ultimaData = o => Object.entries(o).filter(([k, v]) => /^data/i.test(k) && typeof v === 'string').map(([, v]) => v.slice(0, 10)).sort().pop() || null;
@@ -232,8 +234,9 @@ if (!FIXTURES) {
   }
   const mesa = await get('/composicao/mesaSF.json');
   for (const x of achar(mesa, o => o.CodigoParlamentar && (o.DescricaoCargo || o.Cargo))) { const A = AUT.get(Number(x.CodigoParlamentar)); if (A) addCargo(A, { titulo: x.DescricaoCargo || x.Cargo, orgao: 'Mesa do Senado', sigla: 'MESA' }); }
-  const eleicao = await votosEleicao({ eleicoes: CA.eleicoes, cargo: 'cargoSenado', atuais, log });
+  eleicaoStatus = null; const eleicao = await votosEleicao({ eleicoes: CA.eleicoes, cargo: 'cargoSenado', atuais, log });
   for (const [id, e] of eleicao) AUT.get(id).eleicao = e;
+  eleicaoStatus = eleicao.status;
 } else {
   let sd = 11; const r = () => (sd = (sd * 16807) % 2147483647) / 2147483647;
   for (const A of AUT.values()) {
@@ -264,6 +267,6 @@ const blocos = {}; { const cont = {}; for (const a of atuais.values()) if (a.par
 
 await analisar({
   casa: 'senado', prefixo: 'senado-', V, atuais, fpa, comissoes, cfg, OUT,
-  metaExtra: { amostra: !!FIXTURES, legislatura: null, anos, blocos, instagram: IG.status || null, fpa: fpa.size ? { titulo: 'Frente Parlamentar da Agropecuária (senadores)', fonte: fonteFPA, membros: fpa.size } : null },
+  metaExtra: { amostra: !!FIXTURES, legislatura: null, anos, blocos, instagram: IG.status || null, tse: eleicaoStatus, fpa: fpa.size ? { titulo: 'Frente Parlamentar da Agropecuária (senadores)', fonte: fonteFPA, membros: fpa.size } : null },
   fotoPadrao: id => `https://www.senado.leg.br/senadores/img/fotos-oficiais/senador${id}.jpg`, autorias, extrasDep, relatores
 });

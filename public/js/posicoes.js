@@ -88,3 +88,13 @@ function aplicar(d, b) {
 
 export const POS_TXT = { favoravel: 'Favorável', contraria: 'Contrária', indiferente: 'Indiferente', S: 'Sim', N: 'Não' };
 export const POS_CLS = { favoravel: 'fav', contraria: 'con', indiferente: 'ind', S: 'fav', N: 'con' };
+
+// leitura de projeto por IA (função /api/ia no Netlify)
+export async function lerComIA(corpo) {
+  if (modoLocal) throw new Error('A leitura por IA só funciona no site publicado no Netlify.');
+  if (!sess.senha) throw new Error('Entre com seu usuário para usar a leitura por IA.');
+  const r = await fetch('/api/ia', { method: 'POST', headers: { 'content-type': 'application/json', ...cab() }, body: JSON.stringify(corpo) });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(j.erro || `Erro ${r.status}`);
+  return j;
+}

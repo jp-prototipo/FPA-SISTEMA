@@ -412,19 +412,19 @@
     }
   },
   "autoridade": {
-    "_explicacao": "Índice de autoridade. anoInicial: desde quando contar autorias e relatorias. diasParada: sem andamento há mais desses dias = parada. pesos: participação de cada dimensão na nota final (somam 1). cargos: regras de pontuação, avaliadas em ordem (vale a primeira que casar); 'titulo' e 'orgao' são expressões regulares sem acento e em minúsculas; 'escalaBancada' faz o peso variar entre peso e pesoMax conforme o tamanho da bancada. comissoes: peso da presidência de cada comissão (vice vale 35% disso). eleicoes: arquivos públicos de resultado do TSE.",
+    "_explicacao": "Índice de autoridade. anoInicial: desde quando contar autorias e relatorias. diasParada: sem andamento há mais desses dias = parada. pesos: participação de cada dimensão na nota final (somam 1). cargos: regras de pontuação, avaliadas em ordem (vale a primeira que casar); 'titulo' e 'orgao' são expressões regulares sem acento e em minúsculas; 'escalaBancada' faz o peso variar entre peso e pesoMax conforme o tamanho da bancada. comissoes: peso da presidência de cada comissão (vice vale 35% disso). eleicoes: arquivos públicos de resultado do TSE (em 2022, deputados e senadores estão na eleição 546, a estadual do 1º turno).",
     "anoInicial": 2019,
     "diasParada": 180,
     "pesos": {
-      "cargos": 0.45,
-      "avanco": 0.25,
+      "cargos": 0.65,
+      "avanco": 0.05,
       "votos": 0.2,
       "experiencia": 0.1
     },
     "eleicoes": [
       {
         "ano": 2022,
-        "url": "https://resultados.tse.jus.br/oficial/ele2022/544/dados-simplificados/{uf}/{uf}-c{cargo}-e000544-r.json",
+        "url": "https://resultados.tse.jus.br/oficial/ele2022/546/dados-simplificados/{uf}/{uf}-c{cargo}-e000546-r.json",
         "cargoCamara": "0006",
         "cargoSenado": "0005"
       }
@@ -594,5 +594,12 @@
         "esperaSegundos": 240
       }
     }
+  },
+  "cargosFPA": {
+    "_explicacao": "Cargos na diretoria da FPA definidos pela equipe. Têm prioridade sobre o que vem dos dados abertos. Use o nome parlamentar.",
+    "camara": {
+      "Pedro Lupion": "Presidente"
+    },
+    "senado": {}
   }
 }
