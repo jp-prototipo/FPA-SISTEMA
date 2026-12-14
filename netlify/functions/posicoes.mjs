@@ -120,6 +120,7 @@ export default async (req) => {
       const m = dados.metricas ||= {}; const o = { ...(m[chave] || {}) };
       if (b.seguidores && typeof b.seguidores === 'object') o.seguidores = Object.fromEntries(Object.entries(b.seguidores).slice(0, 8).map(([k, v]) => [limpa(k, 20), Math.max(0, Math.min(1e10, Math.round(Number(v) || 0)))]).filter(([, v]) => v > 0));
       if (b.votos !== undefined) { const v = Math.round(Number(b.votos) || 0); if (v > 0) o.votos = v; else delete o.votos; }
+      if (Array.isArray(b.cargos)) o.cargos = b.cargos.slice(0, 12).map(c => ({ tipo: limpa(c.tipo, 80), orgao: limpa(c.orgao, 100) || '', atual: !!c.atual })).filter(c => c.tipo);
       o.autor = autor; o.em = em; m[chave] = o;
       break;
     }

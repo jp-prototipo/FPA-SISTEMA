@@ -10,6 +10,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { analisar, classificarTexto, redesDe, temasDasFalas } from './lib/analise.mjs';
 import { situacao, novoAut, contar, addCargo, anoLegislatura, forcaDeVoto, votosEleicao, finalizar, TIPOS_AUTORIA } from './lib/autoridade.mjs';
+import { seguidoresInstagram, usuarioInstagram } from './lib/instagram.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const OUT = path.join(ROOT, 'public', 'data');
@@ -163,19 +164,23 @@ await fs.writeFile(cacheFile, JSON.stringify(cacheTemas));
 
 // ---------- 4. comissões ----------
 const hoje = new Date().toISOString().slice(0, 10);
-const comissoes = (await pool(cfg.comissoes, 3, async sigla => {
+// todas as comissões permanentes (para simular qualquer etapa do despacho); as do config são as "acompanhadas"
+const permanentes = FIXTURES ? [] : (await apiAll('/orgaos?codTipoOrgao=2&itens=100')).filter(o => !o.dataFim || String(o.dataFim).slice(0, 10) >= hoje).map(o => String(o.sigla || '').toUpperCase()).filter(sg => /^C[A-Z]+$/.test(sg));
+const siglasCom = [...new Set([...cfg.comissoes, ...permanentes])];
+log('comissões permanentes:', siglasCom.length);
+const comissoes = (await pool(siglasCom, 3, async sigla => {
   const o = (await getJson(`${API}/orgaos?sigla=${sigla}`, { optional: true }))?.dados?.[0];
   if (!o) return null;
   const membros = (await apiAll(`/orgaos/${o.id}/membros?itens=100`))
     .filter(m => !m.dataFim || String(m.dataFim).slice(0, 10) >= hoje)
-    .map(m => ({ id: Number(m.id), cargo: m.titulo || 'Titular', codTitulo: m.codTitulo ?? null }));
+    .map(m => ({ id: Number(m.id), cargo: m.titulo || 'Titular', codTitulo: m.codTitulo ?? null, titular: !/suplente/i.test(m.titulo || '') }));
   const vist = new Set();
-  return { sigla, id: Number(o.id), nome: o.nome || o.apelido || sigla, membros: membros.filter(m => !vist.has(m.id) && vist.add(m.id)) };
+  return { sigla, id: Number(o.id), nome: o.nome || o.apelido || sigla, acomp: cfg.comissoes.includes(sigla), membros: membros.filter(m => !vist.has(m.id) && vist.add(m.id)) };
 })).filter(Boolean);
 
 // ---------- 4a. pauta das próximas sessões (plenário e comissões acompanhadas) ----------
 const fimPauta = new Date(Date.now() + 21 * 864e5).toISOString().slice(0, 10);
-const orgaosPauta = [{ id: 180, sigla: 'PLEN' }, ...comissoes.map(c => ({ id: c.id, sigla: c.sigla }))];
+const orgaosPauta = [{ id: 180, sigla: 'PLEN' }, ...comissoes.filter(c => c.acomp).map(c => ({ id: c.id, sigla: c.sigla }))];
 const eventos = (await pool(orgaosPauta, 3, async o => (await apiAll(`/eventos?idOrgao=${o.id}&dataInicio=${hoje}&dataFim=${fimPauta}&itens=100&ordem=ASC&ordenarPor=dataHoraInicio`)).map(e => ({ ...e, _sigla: o.sigla })))).flat();
 const pauta = (await pool(eventos, 4, async e => {
   const itens = (await getJson(`${API}/eventos/${e.id}/pauta`, { optional: true }))?.dados || [];
@@ -314,6 +319,16 @@ if (!FIXTURES) {
 }
 for (const [id, cargo] of membrosFPA) if (AUT.has(id) && cargo && !/^membro$/i.test(cargo)) addCargo(AUT.get(id), { titulo: cargo, orgao: 'Frente Parlamentar da Agropecuária', sigla: 'FPA' });
 
+// ---------- 4g. blocos parlamentares (partido → bloco) ----------
+const blocos = {};
+if (!FIXTURES) {
+  for (const b of await apiAll(`/blocos?idLegislatura=${legislatura}&itens=100`)) {
+    const ps = await apiAll(`/blocos/${b.id}/partidos?itens=100`);
+    for (const x of ps) if (x.sigla) blocos[x.sigla] = b.nome;
+  }
+  log('blocos:', new Set(Object.values(blocos)).size, 'blocos,', Object.keys(blocos).length, 'partidos');
+}
+
 // ---------- 5. normalização de todas as votações nominais ----------
 const V = [];
 for (const [id, lista] of votos) {
@@ -336,11 +351,20 @@ for (const [id, lista] of votos) {
 
 // força no plenário (vitórias e colegas que votam junto)
 for (const [id, f] of forcaDeVoto(V, deputadosAtuais.keys())) Object.assign(AUT.get(id), f);
+// seguidores no Instagram (API oficial da Meta, se configurada)
+const perfisIG = new Map();
+for (const id of deputadosAtuais.keys()) { const u = usuarioInstagram(painel?.redes?.[id]?.instagram || extrasDep.get(id)?.redes?.instagram); if (u) perfisIG.set(id, u); }
+const IG = FIXTURES ? new Map() : await seguidoresInstagram({ prefixo: '', perfis: perfisIG, OUT, cfg: CA.instagram, log });
+for (const [id, x] of IG) if (AUT.has(id)) {
+  const pr = x.recentes || [], dias = pr.length > 1 ? Math.max(1, (Date.parse(pr[0].d) - Date.parse(pr[pr.length - 1].d)) / 864e5) : null;
+  const media = k => { const v = pr.map(p => p[k]).filter(n => typeof n === 'number' && n >= 0); return v.length ? Math.round(v.reduce((a, b) => a + b, 0) / v.length) : null; };
+  AUT.get(id).instagram = { u: x.u, n: x.n, em: x.em.slice(0, 10), fonte: x.fonte || 'meta', posts: pr.length || null, porSemana: dias ? Math.round(10 * 7 * (pr.length - 1) / dias) / 10 : null, curtidas: media('l'), comentarios: media('c'), temas: pr.length ? temasDasFalas(cfg, pr.map(p => p.t)).temas : null };
+}
 for (const [id, A] of AUT) { const e = extrasDep.get(id) || {}; e.aut = finalizar(A); extrasDep.set(id, e); }
 log('autoridade calculada para', AUT.size, 'deputados');
 
 await analisar({
   casa: 'camara', prefixo: '', V, atuais: deputadosAtuais, fpa: membrosFPA, comissoes, cfg, OUT,
-  metaExtra: { amostra: !!FIXTURES, legislatura, anos, fpa },
+  metaExtra: { amostra: !!FIXTURES, legislatura, anos, fpa, blocos },
   fotoPadrao: id => `https://www.camara.leg.br/internet/deputado/bandep/${id}.jpg`, propsExtras, autorias, extrasDep
 });

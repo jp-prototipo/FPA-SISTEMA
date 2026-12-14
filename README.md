@@ -109,3 +109,21 @@ Clique numa proposição para ver o resumo, a posição da FPA, a tramitação (
 ## Índice de autoridade
 
 Nota de 0 a 100 no perfil de cada parlamentar, em quatro dimensões: avanço de propostas, força de voto e alcance, cargos e liderança, experiência. Fontes: arquivos anuais de proposições e autores e de órgãos da Câmara, serviços de processo, relatoria, mandatos, cargos e lideranças do Senado, e arquivos de resultado do TSE (eleição de 2022). Seguidores são informados pela equipe no próprio perfil. Pesos, data inicial e prazo para considerar uma matéria parada ficam em `config/config.json`, no bloco `autoridade`.
+
+### Seguidores no Instagram pelo Apify
+
+1. Crie uma conta em apify.com.
+2. Em Settings > API & Integrations, copie o "Personal API token".
+3. No Netlify, crie a variável APIFY_TOKEN com esse token e faça um novo deploy.
+
+A mesma leitura traz as 12 publicações mais recentes de cada perfil (legenda, data, curtidas e comentários), sem custo extra; elas aparecem no quadro de redes do perfil e entram na análise de temas. Cada perfil é relido a cada 7 dias (ajuste em config/config.json, autoridade.instagram.apify). Se a leitura não terminar durante o build, os números entram na atualização seguinte. Perfis privados ou inexistentes ficam sem o dado e só são tentados de novo depois do prazo.
+
+### Seguidores no Instagram (API oficial da Meta, opcional)
+
+1. A conta do Instagram da FPA precisa ser profissional (Empresa ou Criador) e estar ligada a uma Página do Facebook.
+2. Em developers.facebook.com, crie um app do tipo Empresa e adicione o produto "Instagram" (API com login do Facebook).
+3. No Gerenciador de Negócios da Meta (Configurações do negócio), crie um Usuário do sistema administrador, dê a ele acesso ao app, à Página e à conta do Instagram, e gere um token com as permissões instagram_basic, pages_show_list, pages_read_engagement e business_management.
+4. Descubra o ID da conta do Instagram da FPA (no Explorador da Graph API: /me/accounts?fields=instagram_business_account).
+5. No Netlify, crie as variáveis IG_USER_ID (esse ID) e IG_TOKEN (o token) e faça um novo deploy.
+
+Só aparecem seguidores de contas profissionais. Os perfis são lidos dos links oficiais e das correções feitas pela equipe no perfil do parlamentar.

@@ -43,8 +43,12 @@ export function pesoCargo(titulo, orgao = '') {
   if (/coordenador/.test(t)) return 15;
   return 0;
 }
+// guarda só cargos de direção; a pontuação é feita no navegador com as regras de config.autoridade.cargos
+const RX_CARGO = /presid|vice|lider|secretari|relator.?geral|coordenador|suplente|diretor/;
 export function addCargo(aut, { titulo, orgao, sigla, inicio, fim }) {
-  const peso = pesoCargo(titulo, orgao || sigla); if (!peso) return;
+  const t = norm(titulo); if (!RX_CARGO.test(t) || /^(titular|membro)$/.test(t)) return;
+  if (/suplente/.test(t) && !/mesa/.test(norm(orgao + ' ' + sigla))) return;
+  const peso = pesoCargo(titulo, orgao || sigla);
   const atual = !fim || Date.parse(String(fim).slice(0, 10)) > Date.now();
   const k = norm(titulo) + '|' + norm(sigla || orgao);
   const ja = aut.cargos.find(c => c.k === k);

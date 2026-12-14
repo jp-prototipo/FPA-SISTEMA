@@ -139,14 +139,15 @@ export async function analisar({ casa, prefixo, V, atuais, fpa, comissoes, cfg, 
   for (let vi = 0; vi < V.length; vi++) {
     const v = V[vi];
     for (const x of v.lista) {
-      const I = info.get(x.dep) || { nome: x.nome, uf: x.uf, partido: x.partido, primeiro: v.data, ultimo: v.data, votos: 0 };
-      I.ultimo = v.data; I.partido = x.partido || I.partido; I.uf = x.uf || I.uf; I.nome = x.nome || I.nome; I.votos++; info.set(x.dep, I);
+      const I = info.get(x.dep) || { nome: x.nome, uf: x.uf, partido: x.partido, primeiro: v.data, ultimo: v.data, votos: 0, votosPlen: 0 };
+      I.ultimo = v.data; I.partido = x.partido || I.partido; I.uf = x.uf || I.uf; I.nome = x.nome || I.nome; I.votos++; if (!v.orgao || v.orgao === 'PLEN') I.votosPlen++; info.set(x.dep, I);
       const c = asNS(x.c); if (!c) continue;
       const part = num(oriPartido(v.orient, x.partido));
       const L = linhas.get(x.dep) || []; L.push({ x: [1, v.o.GOV, v.o.OPOS, v.o.MAI, v.o.MIN, part, v.o.FPA], y: c === 'S' ? 1 : 0, vi }); linhas.set(x.dep, L);
     }
   }
-  const datas = V.map(v => v.data);
+  // presença: só votações nominais do Plenário (nas comissões, só os membros votam)
+  const datas = V.filter(v => !v.orgao || v.orgao === 'PLEN').map(v => v.data).sort();
   const ate = d => { let lo = 0, hi = datas.length; while (lo < hi) { const m = (lo + hi) >> 1; if (datas[m] <= d) lo = m + 1; else hi = m; } return lo; };
   const desde = d => { let lo = 0, hi = datas.length; while (lo < hi) { const m = (lo + hi) >> 1; if (datas[m] < d) lo = m + 1; else hi = m; } return lo; };
 
@@ -240,7 +241,7 @@ export async function analisar({ casa, prefixo, V, atuais, fpa, comissoes, cfg, 
     const op = asNS(oriPartido(v.orient, x.partido)); if (op) { s.faN++; if (c === op) s.fa++; }
   }
   const agroIdx = new Map(agro.map((v, i) => [v.id, i]));
-  for (const [id, s] of S) for (const v of agro) if (v.data >= s.primeiro && v.data <= s.ultimo) { s.presN++; if (v.lista.some(x => x.dep === id && x.c)) s.pres++; }
+  for (const [id, s] of S) for (const v of agro) if ((!v.orgao || v.orgao === 'PLEN') && v.data >= s.primeiro && v.data <= s.ultimo) { s.presN++; if (v.lista.some(x => x.dep === id && x.c)) s.pres++; }
   const contra = new Map();
   for (const v of agro) for (const x of v.lista) { const c = asNS(x.c), op = asNS(oriPartido(v.orient, x.partido)); if (v.pos && c && op && op !== v.pos) { const m = contra.get(x.dep) || [0, 0]; m[1]++; if (c === v.pos) m[0]++; contra.set(x.dep, m); } }
   const negoc = new Set([...contra].filter(([, [ok, n]]) => n >= 3 && ok / n >= 0.5).map(([d]) => d));
@@ -256,13 +257,13 @@ export async function analisar({ casa, prefixo, V, atuais, fpa, comissoes, cfg, 
       const cc = Object.entries(f[k].c).filter(([, x]) => x[1] >= 5).map(([c, x]) => [c, [pct(...x), x[1]]]);
       if (cc.length) fontesCat[k] = Object.fromEntries(cc);
     }
-    const presG = I ? (() => { const tot = ate(I.ultimo) - desde(I.primeiro); return tot ? Math.round(100 * Math.min(1, I.votos / tot)) : null; })() : null;
+    const presG = I ? (() => { const tot = ate(I.ultimo) - desde(I.primeiro); return tot ? Math.round(100 * Math.min(1, I.votosPlen / tot)) : null; })() : null;
     const off = F.off.get(id) || {};
     return {
       id, nome: a?.nome || I?.nome || String(id), partido: a?.partido || I?.partido || null, uf: a?.uf || I?.uf || null,
       foto: a?.foto || fotoPadrao(id), exercicio: !!a, fpa: fpa.get(id) || null,
       n: Math.round(s.alN), alinh: pct(s.al, s.alN), gov: fontes.GOV?.[0] ?? null, govAgro: pct(s.ga, s.gaN), fid: fontes.PART?.[0] ?? null, fidAgro: pct(s.fa, s.faN),
-      pres: pct(s.pres, s.presN), presGeral: presG, temas: s.temas, negociavel: negoc.has(id),
+      pres: pct(s.pres, s.presN), presGeral: presG, nVotos: I?.votos ?? 0, nPlen: I?.votosPlen ?? 0, nGov: fontes.GOV?.[1] ?? 0, nPart: fontes.PART?.[1] ?? 0, temas: s.temas, negociavel: negoc.has(id),
       fontes, fontesCat, w: (F.wI.get(id) || F.wP.get(a?.partido) || F.wG).map(r2),
       off: Object.fromEntries(Object.entries(off).filter(([, z]) => Math.abs(z) >= 0.05).map(([c, z]) => [c, r2(z)])),
       autoria: autorias.get(id) || null,
@@ -311,16 +312,16 @@ export async function analisar({ casa, prefixo, V, atuais, fpa, comissoes, cfg, 
   // 10. saída
   const idx = parlamentares.map(d => d.id), posI = new Map(idx.map((id, i) => [id, i]));
   const votosOut = {};
-  for (const v of agro) { const arr = new Array(idx.length).fill('-'); for (const x of v.lista) if (posI.has(x.dep) && x.c) arr[posI.get(x.dep)] = x.c; votosOut[v.id] = arr.join(''); }
-  const votacoesOut = [...agro].reverse().map(v => ({
-    id: v.id, data: v.data, orgao: v.orgao, descricao: v.descricao, aprovacao: v.aprov, prop: v.prop, temasCamara: v.temasOficiais || [], temas: v.temas, cats: v.cats, tipo: v.tipo, peso: v.peso,
+  for (const v of V) { const arr = new Array(idx.length).fill('-'); for (const x of v.lista) if (posI.has(x.dep) && x.c) arr[posI.get(x.dep)] = x.c; votosOut[v.id] = arr.join(''); }
+  const votacoesOut = [...V].sort((a, b) => b.data.localeCompare(a.data)).map(v => ({
+    id: v.id, data: v.data, agro: !!v.agro, orgao: v.orgao, descricao: v.descricao, aprovacao: v.aprov, prop: v.prop, temasCamara: v.temasOficiais || [], temas: v.temas, cats: v.cats, tipo: v.tipo, peso: v.peso,
     orient: v.orient, fpaSim: v.fpaSim, fpaNao: v.fpaNao, nucleoSim: v.nucleoSim, nucleoNao: v.nucleoNao, nucleoPos: v.nucleoPos, pos: v.pos, posFonte: v.posFonte, placar: v.placar, fpaVenceu: v.fpaVenceu
   }));
   const contagemCats = {}; for (const v of V) for (const c of v.cats) contagemCats[c] = (contagemCats[c] || 0) + 1;
   await fs.mkdir(OUT, { recursive: true });
   const w = (f, d) => fs.writeFile(path.join(OUT, prefixo + f), JSON.stringify(d));
   await w('meta.json', {
-    casa, geradoEm: new Date().toISOString(), ...metaExtra, autoridade: cfg.autoridade ? { pesos: cfg.autoridade.pesos, diasParada: cfg.autoridade.diasParada, anoInicial: cfg.autoridade.anoInicial } : null,
+    casa, geradoEm: new Date().toISOString(), ...metaExtra, autoridade: cfg.autoridade ? { pesos: cfg.autoridade.pesos, diasParada: cfg.autoridade.diasParada, anoInicial: cfg.autoridade.anoInicial, cargos: cfg.autoridade.cargos, comissoes: cfg.autoridade.comissoes, combinacaoCargos: cfg.autoridade.combinacaoCargos } : null,
     nucleo: nucleo.map(x => ({ procurado: x.procurado, nomes: x.nomes, ids: x.ids })),
     totais: { votacoes: V.length, nominais: V.length, agro: agro.length, comPosicao: agro.filter(v => v.pos).length, deputados: atuais.size },
     taxonomia: Object.keys(cfg.taxonomia), categorias: catsRadar.filter(c => c !== 'Todas' && contagemCats[c]), contagemCats,
@@ -336,10 +337,11 @@ export async function analisar({ casa, prefixo, V, atuais, fpa, comissoes, cfg, 
   // proposições acompanhadas: as das votações do agro + lista extra (temas do agro na Câmara)
   const props = new Map();
   const classificar = texto => { const t = norm(texto); return { temas: taxo.filter(([, ks]) => ks.some(k => t.includes(k))).map(([x]) => x), cats: cats.filter(c => c.pal.some(p => t.includes(p))).map(c => c.nome) }; };
-  for (const x of propsExtras) if (x.id && !props.has(String(x.id))) props.set(String(x.id), { id: String(x.id), rotulo: x.rotulo, ementa: x.ementa || '', ano: x.ano || null, ...classificar(x.ementa), votacoes: 0, ultima: null });
-  for (const v of agro) {
-    if (!v.prop?.id) continue;
+  for (const x of propsExtras) if (x.id && !props.has(String(x.id))) props.set(String(x.id), { id: String(x.id), rotulo: x.rotulo, ementa: x.ementa || '', ano: x.ano || null, agro: true, ...classificar(x.ementa), votacoes: 0, ultima: null });
+  for (const v of V) {
+    if (!v.prop?.id || !v.prop.rotulo) continue;
     const k = String(v.prop.id), o = props.get(k) || { id: k, rotulo: v.prop.rotulo, ementa: v.prop.ementa || '', ano: null, temas: v.temas, cats: v.cats, votacoes: 0, ultima: null };
+    o.agro = o.agro || !!v.agro;
     o.votacoes++; if (!o.ultima || v.data >= o.ultima.data) o.ultima = { id: v.id, data: v.data, pos: v.pos, posFonte: v.posFonte, nucleoPos: v.nucleoPos, fpaVenceu: v.fpaVenceu, placar: v.placar, tipo: v.tipo };
     if (v.tipo === 'merito' && v.nucleoPos && (!o.nucleo || v.data >= o.nucleo.data)) o.nucleo = { pos: v.nucleoPos, data: v.data, sim: v.nucleoSim, nao: v.nucleoNao };
     if (!o.temas?.length) o.temas = v.temas; props.set(k, o);

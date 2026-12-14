@@ -8,6 +8,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { analisar, classificarTexto, redesDe, temasDasFalas, nomeBate } from './lib/analise.mjs';
 import { situacao, novoAut, contar, addCargo, anoLegislatura, forcaDeVoto, votosEleicao, finalizar, TIPOS_AUTORIA } from './lib/autoridade.mjs';
+import { seguidoresInstagram, usuarioInstagram } from './lib/instagram.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const OUT = path.join(ROOT, 'public', 'data');
@@ -69,15 +70,19 @@ async function membrosDe(codigo) {
   for (const m of ms) {
     const id = Number(m.CodigoParlamentar || m.IdentificacaoParlamentar?.CodigoParlamentar);
     const part = m.DescricaoParticipacao || m.Participacao || '';
-    if (!id || vist.has(id) || /suplente/i.test(part)) continue;
-    vist.add(id); out.push({ id, cargo: m.DescricaoCargo || m.Cargo || (part || 'Titular') });
+    if (!id || vist.has(id)) continue;
+    const sup = /suplente/i.test(part);
+    vist.add(id); out.push({ id, cargo: sup ? 'Suplente' : (m.DescricaoCargo || m.Cargo || (part || 'Titular')), titular: !sup });
   }
   return out;
 }
-const comissoes = (await pool(cfg.senadoComissoes || [], 3, async sigla => {
+const permanentesSF = colegiados.filter(x => /permanente/i.test(JSON.stringify(x)) && /^C[A-Z]+$/i.test(String(x.Sigla || ''))).map(x => x.Sigla);
+const siglasSF = [...new Set([...(cfg.senadoComissoes || []), ...permanentesSF])];
+const comissoes = (await pool(siglasSF, 3, async sigla => {
   const c = colegiados.find(x => norm(x.Sigla) === norm(sigla)); if (!c) return null;
-  return { sigla: c.Sigla, id: Number(c.Codigo), nome: c.Nome, membros: await membrosDe(c.Codigo) };
+  return { sigla: c.Sigla, id: Number(c.Codigo), nome: c.Nome, acomp: (cfg.senadoComissoes || []).includes(c.Sigla), membros: await membrosDe(c.Codigo) };
 })).filter(Boolean);
+log('comissões:', comissoes.length);
 
 const fpa = new Map();
 for (const c of listaFPA.codigos || []) fpa.set(Number(c), 'Membro');
@@ -151,7 +156,7 @@ if (process.env.URL && !FIXTURES) { try { const r = await fetch(`${process.env.U
 const posDe = p => (p === 'favoravel' || p === 'S' ? 'S' : p === 'contraria' || p === 'N' ? 'N' : null);
 let camara = []; try { camara = JSON.parse(await fs.readFile(path.join(OUT, 'votacoes.json'), 'utf8')); } catch {}
 const posCamara = new Map(), agroCamara = new Set();
-for (const v of camara) if (v.prop?.rotulo) { const k = norm(v.prop.rotulo).replace(/\s+/g, ' '); agroCamara.add(k); if (v.pos && v.tipo === 'merito') posCamara.set(k, v.pos); }
+for (const v of camara) if (v.prop?.rotulo && v.agro !== false) { const k = norm(v.prop.rotulo).replace(/\s+/g, ' '); agroCamara.add(k); if (v.pos && v.tipo === 'merito') posCamara.set(k, v.pos); }
 const V = votacoes.map(x => {
   const v = x.v, rotulo = v.identificacao || (v.sigla ? `${v.sigla} ${v.numero}/${v.ano}` : null), chave = norm(rotulo).replace(/\s+/g, ' ');
   const item = {
@@ -239,11 +244,24 @@ if (!FIXTURES) {
 }
 for (const [id, cargo] of fpa) if (AUT.has(id) && cargo && !/^membro$/i.test(cargo)) addCargo(AUT.get(id), { titulo: cargo, orgao: 'Frente Parlamentar da Agropecuária', sigla: 'FPA' });
 for (const [id, f] of forcaDeVoto(V, atuais.keys())) Object.assign(AUT.get(id), f);
+// seguidores no Instagram (API oficial da Meta, se configurada)
+const perfisIG = new Map();
+for (const id of atuais.keys()) { const u = usuarioInstagram(painel?.redes?.[id]?.instagram || extrasDep.get(id)?.redes?.instagram); if (u) perfisIG.set(id, u); }
+const IG = FIXTURES ? new Map() : await seguidoresInstagram({ prefixo: 'senado-', perfis: perfisIG, OUT, cfg: CA.instagram, log });
+for (const [id, x] of IG) if (AUT.has(id)) {
+  const pr = x.recentes || [], dias = pr.length > 1 ? Math.max(1, (Date.parse(pr[0].d) - Date.parse(pr[pr.length - 1].d)) / 864e5) : null;
+  const media = k => { const v = pr.map(p => p[k]).filter(n => typeof n === 'number' && n >= 0); return v.length ? Math.round(v.reduce((a, b) => a + b, 0) / v.length) : null; };
+  AUT.get(id).instagram = { u: x.u, n: x.n, em: x.em.slice(0, 10), fonte: x.fonte || 'meta', posts: pr.length || null, porSemana: dias ? Math.round(10 * 7 * (pr.length - 1) / dias) / 10 : null, curtidas: media('l'), comentarios: media('c'), temas: pr.length ? temasDasFalas(cfg, pr.map(p => p.t)).temas : null };
+}
 for (const [id, A] of AUT) { const e = extrasDep.get(id) || {}; e.aut = finalizar(A); extrasDep.set(id, e); }
 log('autoridade calculada para', AUT.size, 'senadores');
 
+// blocos: bloco mais comum entre os senadores de cada partido
+const blocos = {}; { const cont = {}; for (const a of atuais.values()) if (a.partido && a.bloco) { const k = a.partido; (cont[k] ||= {})[a.bloco] = (cont[k][a.bloco] || 0) + 1; }
+  for (const [p, bs] of Object.entries(cont)) blocos[p] = Object.entries(bs).sort((x, y) => y[1] - x[1])[0][0]; }
+
 await analisar({
   casa: 'senado', prefixo: 'senado-', V, atuais, fpa, comissoes, cfg, OUT,
-  metaExtra: { amostra: !!FIXTURES, legislatura: null, anos, fpa: fpa.size ? { titulo: 'Frente Parlamentar da Agropecuária (senadores)', fonte: fonteFPA, membros: fpa.size } : null },
+  metaExtra: { amostra: !!FIXTURES, legislatura: null, anos, blocos, fpa: fpa.size ? { titulo: 'Frente Parlamentar da Agropecuária (senadores)', fonte: fonteFPA, membros: fpa.size } : null },
   fotoPadrao: id => `https://www.senado.leg.br/senadores/img/fotos-oficiais/senador${id}.jpg`, autorias, extrasDep
 });
