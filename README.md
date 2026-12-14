@@ -1,6 +1,6 @@
 # Radar Legislativo FPA
 
-Site de inteligência legislativa para a Frente Parlamentar da Agropecuária. Esta versão cobre a Câmara dos Deputados: votações do agro, partidos, comissões, perfil de cada deputado com nuvem de palavras dos discursos e previsão de placar com simulador.
+Site de inteligência legislativa para a Frente Parlamentar da Agropecuária. Cobre a Câmara dos Deputados e o Senado Federal (seletor no menu): votações do agro, partidos, comissões, perfil de cada parlamentar com foto, nuvem de palavras e fidelidade a cada orientação (Governo, Oposição, Maioria, Minoria, partido e FPA) no geral e por tema; radar de orientações por tema; e previsão de placar com um modelo que aprende o peso de cada orientação para cada parlamentar.
 
 Tudo vem dos dados abertos oficiais da Câmara. Não há banco de dados nem servidor: a cada deploy, o Netlify roda um script que baixa os dados, calcula os índices e publica arquivos JSON junto com o site.
 
@@ -11,10 +11,13 @@ public/            site (HTML, CSS, JavaScript puros)
   data/            JSON gerados pelo build (não editar à mão)
 scripts/
   build-data.mjs   baixa e processa os dados da Câmara
+  build-senado.mjs baixa e processa os dados do Senado
+  lib/analise.mjs  classificação por tema, fidelidades, modelo de previsão e teste retroativo
   make-fixtures.mjs gera dados fictícios para testar sem internet
 config/
   config.json      anos, comissões, palavras-chave e taxonomia de temas do agro
-  posicoes-fpa.json posição oficial da FPA por votação (opcional)
+  posicoes-fpa.json posição oficial da FPA por votação, Câmara e Senado (opcional)
+  fpa-senadores.json lista de senadores membros da FPA
 netlify.toml       build, proxy da API e cabeçalhos
 ```
 
@@ -22,7 +25,7 @@ netlify.toml       build, proxy da API e cabeçalhos
 
 1. Crie um repositório no GitHub e envie esta pasta.
 2. No Netlify: **Add new site → Import an existing project → GitHub** e escolha o repositório.
-3. O Netlify lê o `netlify.toml` sozinho: comando `node scripts/build-data.mjs`, pasta `public`. Clique em **Deploy**.
+3. O Netlify lê o `netlify.toml` sozinho: comando `npm run build`, pasta `public`. Clique em **Deploy**.
 4. O primeiro build leva alguns minutos, porque baixa os arquivos anuais de votações desde 2023.
 
 ### Atualização automática
@@ -51,16 +54,18 @@ npm run dev       # abre em http://localhost:8080
 
 ## Ajustes que a equipe da FPA deve fazer
 
+- **Senadores da FPA:** a API da Câmara só lista deputados. Informe os senadores membros em `config/fpa-senadores.json` (códigos ou nomes). Enquanto a lista estiver vazia, o sistema procura a frente nas comissões do Senado e, se não achar, usa a posição da FPA na Câmara para a mesma proposição.
 - **Posição oficial por votação:** em `config/posicoes-fpa.json`, informe `"id-da-votacao": "Sim"` ou `"Não"` (ou `null` para excluir). Sem isso, o sistema usa o voto da maioria dos membros da FPA, desde que pelo menos 60% deles tenham votado no mesmo sentido.
 - **O que conta como votação do agro:** palavras-chave e temas em `config/config.json`.
-- **Taxonomia de temas:** a lista `taxonomia` em `config/config.json` alimenta os filtros, o alinhamento por tema e o simulador.
+- **Categorias temáticas (o "robô" de temas):** bloco `categorias` em `config/config.json`. Cada categoria tem os temas oficiais da Câmara que entram nela e palavras-chave para os casos sem tema oficial (como o Senado).
+- **Modelo:** bloco `modelo` em `config/config.json` (força da regularização e fração das votações usada no teste retroativo).
+- **Taxonomia de temas do agro:** a lista `taxonomia` em `config/config.json` alimenta os filtros, o alinhamento por tema e o simulador.
 - **Comissões acompanhadas:** lista `comissoes`, com as siglas da Câmara.
 
 Depois de alterar a configuração, faça commit: o Netlify refaz o build sozinho.
 
 ## Próximas etapas
 
-- Senado Federal (votações, orientações e notas taquigráficas).
 - Notas taquigráficas das comissões da Câmara na nuvem de palavras.
-- Modelo de previsão com pontos ideais e teste retroativo publicado.
+- Classificação de temas com modelo de linguagem (opcional, com chave de API).
 - Login com perfis de acesso e termômetro qualitativo da equipe.

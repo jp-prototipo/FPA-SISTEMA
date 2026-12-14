@@ -1,0 +1,5 @@
+{
+  "_instrucoes": "Senadores membros da FPA. A API da Câmara só lista deputados, por isso a lista de senadores fica aqui. Informe os códigos do Senado (número que aparece no endereço da página do senador em senado.leg.br) em 'codigos', ou os nomes parlamentares exatos em 'nomes'. Se as duas listas ficarem vazias, o sistema procura a frente nas comissões do Senado; se não achar, usa a posição da FPA na Câmara para a mesma proposição.",
+  "codigos": [],
+  "nomes": []
+}

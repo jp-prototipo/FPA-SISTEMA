@@ -1,31 +1,395 @@
 {
   "anoInicial": 2023,
   "frenteRegex": "agropecu",
-  "comissoes": ["CAPADR", "CMADS", "CCJC", "CFT", "CINDRE", "CPOVOS", "CVT", "CME"],
-  "temasCamaraAgro": ["Agricultura", "Pecuária", "Fundiária", "Meio Ambiente"],
+  "comissoes": [
+    "CAPADR",
+    "CMADS",
+    "CCJC",
+    "CFT",
+    "CINDRE",
+    "CPOVOS",
+    "CVT",
+    "CME"
+  ],
+  "temasCamaraAgro": [
+    "Agricultura",
+    "Pecuária",
+    "Fundiária",
+    "Meio Ambiente"
+  ],
   "palavrasChaveAgro": [
-    "rural", "agropecu", "agrícol", "agricult", "agronegócio", "agroindústr", "produtor", "pecuári",
-    "defensivo", "agrotóx", "fundiári", "reforma agrária", "código florestal", "licenciamento ambiental",
-    "terra indígena", "terras indígenas", "marco temporal", "pesca", "aquicultura", "plano safra",
-    "crédito rural", "seguro rural", "biocombust", "etanol", "biodiesel", "cooperativ", "sanidade",
-    "fertilizante", "irriga", "florest", "desmatamento", "invasão de propriedade", "bioinsumo",
-    "carne", "leite", "cadastro ambiental", "agrário", "agrária", "semente", "cultivar"
+    "rural",
+    "agropecu",
+    "agrícol",
+    "agricult",
+    "agronegócio",
+    "agroindústr",
+    "produtor",
+    "pecuári",
+    "defensivo",
+    "agrotóx",
+    "fundiári",
+    "reforma agrária",
+    "código florestal",
+    "licenciamento ambiental",
+    "terra indígena",
+    "terras indígenas",
+    "marco temporal",
+    "pesca",
+    "aquicultura",
+    "plano safra",
+    "crédito rural",
+    "seguro rural",
+    "biocombust",
+    "etanol",
+    "biodiesel",
+    "cooperativ",
+    "sanidade",
+    "fertilizante",
+    "irriga",
+    "florest",
+    "desmatamento",
+    "invasão de propriedade",
+    "bioinsumo",
+    "carne",
+    "leite",
+    "cadastro ambiental",
+    "agrário",
+    "agrária",
+    "semente",
+    "cultivar"
   ],
   "taxonomia": {
-    "Crédito e endividamento": ["crédito rural", "plano safra", "renegocia", "dívida", "endividamento", "pronaf", "financiamento rural", "fundo constitucional"],
-    "Seguro rural": ["seguro rural", "subvenção ao prêmio", "proagro", "garantia-safra"],
-    "Ambiental e florestal": ["licenciamento", "código florestal", "florest", "desmatamento", "cadastro ambiental", "meio ambiente", "unidade de conservação", "carbono", "clima"],
-    "Fundiário e indígena": ["fundiári", "reforma agrária", "indígena", "marco temporal", "quilombol", "invasão", "usucapião", "regularização"],
-    "Defensivos e insumos": ["defensivo", "agrotóx", "pesticida", "fertilizante", "bioinsumo", "semente", "cultivar"],
-    "Sanidade e inspeção": ["sanidade", "sanitári", "inspeção", "vigilância agropecuária", "autocontrole", "febre aftosa"],
-    "Tributação": ["tribut", "imposto", "icms", "ibs", "cbs", "contribuição", "funrural", "isenção"],
-    "Logística e infraestrutura": ["ferrovia", "rodovia", "hidrovia", "porto", "armazenagem", "logística", "transporte"],
-    "Bioenergia": ["biocombust", "etanol", "biodiesel", "biometano", "combustível do futuro"],
-    "Trabalho rural": ["trabalho rural", "trabalhador rural", "safrista", "análogo à de escravo"],
-    "Pesca e aquicultura": ["pesca", "aquicultura", "pescador"],
-    "Pesquisa e inovação": ["embrapa", "pesquisa agropecuária", "inovação", "conectividade rural"]
+    "Crédito e endividamento": [
+      "crédito rural",
+      "plano safra",
+      "renegocia",
+      "dívida",
+      "endividamento",
+      "pronaf",
+      "financiamento rural",
+      "fundo constitucional"
+    ],
+    "Seguro rural": [
+      "seguro rural",
+      "subvenção ao prêmio",
+      "proagro",
+      "garantia-safra"
+    ],
+    "Ambiental e florestal": [
+      "licenciamento",
+      "código florestal",
+      "florest",
+      "desmatamento",
+      "cadastro ambiental",
+      "meio ambiente",
+      "unidade de conservação",
+      "carbono",
+      "clima"
+    ],
+    "Fundiário e indígena": [
+      "fundiári",
+      "reforma agrária",
+      "indígena",
+      "marco temporal",
+      "quilombol",
+      "invasão",
+      "usucapião",
+      "regularização"
+    ],
+    "Defensivos e insumos": [
+      "defensivo",
+      "agrotóx",
+      "pesticida",
+      "fertilizante",
+      "bioinsumo",
+      "semente",
+      "cultivar"
+    ],
+    "Sanidade e inspeção": [
+      "sanidade",
+      "sanitári",
+      "inspeção",
+      "vigilância agropecuária",
+      "autocontrole",
+      "febre aftosa"
+    ],
+    "Tributação": [
+      "tribut",
+      "imposto",
+      "icms",
+      "ibs",
+      "cbs",
+      "contribuição",
+      "funrural",
+      "isenção"
+    ],
+    "Logística e infraestrutura": [
+      "ferrovia",
+      "rodovia",
+      "hidrovia",
+      "porto",
+      "armazenagem",
+      "logística",
+      "transporte"
+    ],
+    "Bioenergia": [
+      "biocombust",
+      "etanol",
+      "biodiesel",
+      "biometano",
+      "combustível do futuro"
+    ],
+    "Trabalho rural": [
+      "trabalho rural",
+      "trabalhador rural",
+      "safrista",
+      "análogo à de escravo"
+    ],
+    "Pesca e aquicultura": [
+      "pesca",
+      "aquicultura",
+      "pescador"
+    ],
+    "Pesquisa e inovação": [
+      "embrapa",
+      "pesquisa agropecuária",
+      "inovação",
+      "conectividade rural"
+    ]
   },
-  "pesos": { "merito": 1, "destaque": 1, "procedimento": 0.5 },
+  "pesos": {
+    "merito": 1,
+    "destaque": 1,
+    "procedimento": 0.5
+  },
   "consensoMinimoFPA": 0.6,
-  "votosMinimosFPA": 10
+  "votosMinimosFPA": 10,
+  "senadoComissoes": [
+    "CRA",
+    "CMA",
+    "CAE",
+    "CCJ",
+    "CI",
+    "CDR"
+  ],
+  "categorias": {
+    "Agro e abastecimento": {
+      "temas": [
+        "Agricultura, Pecuária, Pesca e Extrativismo",
+        "Estrutura Fundiária"
+      ],
+      "palavras": [
+        "rural",
+        "agropecu",
+        "agricult",
+        "pecuári",
+        "agronegócio",
+        "fundiári",
+        "reforma agrária",
+        "plano safra",
+        "pesca",
+        "abastecimento"
+      ]
+    },
+    "Meio ambiente e energia": {
+      "temas": [
+        "Meio Ambiente e Desenvolvimento Sustentável",
+        "Energia, Recursos Hídricos e Minerais"
+      ],
+      "palavras": [
+        "meio ambiente",
+        "ambiental",
+        "florest",
+        "clima",
+        "carbono",
+        "energia",
+        "mineração",
+        "petróleo",
+        "combustív",
+        "hídric",
+        "saneamento"
+      ]
+    },
+    "Economia e tributos": {
+      "temas": [
+        "Economia",
+        "Finanças Públicas e Orçamento",
+        "Indústria, Comércio e Serviços"
+      ],
+      "palavras": [
+        "tribut",
+        "imposto",
+        "orçament",
+        "fiscal",
+        "crédito",
+        "juros",
+        "dívida",
+        "financeir",
+        "econômic",
+        "comércio",
+        "empresa"
+      ]
+    },
+    "Trabalho e previdência": {
+      "temas": [
+        "Trabalho e Emprego",
+        "Previdência e Assistência Social"
+      ],
+      "palavras": [
+        "trabalh",
+        "emprego",
+        "previdênc",
+        "aposentad",
+        "salário",
+        "assistência social",
+        "bolsa família"
+      ]
+    },
+    "Saúde": {
+      "temas": [
+        "Saúde"
+      ],
+      "palavras": [
+        "saúde",
+        "sus",
+        "hospital",
+        "medicament",
+        "médic",
+        "vacina"
+      ]
+    },
+    "Educação, cultura e esporte": {
+      "temas": [
+        "Educação",
+        "Arte, Cultura e Religião",
+        "Esporte e Lazer",
+        "Turismo"
+      ],
+      "palavras": [
+        "educa",
+        "ensino",
+        "escola",
+        "universidade",
+        "cultura",
+        "esporte",
+        "turismo"
+      ]
+    },
+    "Segurança e justiça": {
+      "temas": [
+        "Segurança Pública",
+        "Direito Penal e Processual Penal",
+        "Defesa e Segurança",
+        "Direito e Justiça"
+      ],
+      "palavras": [
+        "segurança pública",
+        "penal",
+        "crime",
+        "polícia",
+        "armas",
+        "prisão",
+        "presídio",
+        "defesa nacional"
+      ]
+    },
+    "Direitos e costumes": {
+      "temas": [
+        "Direitos Humanos e Minorias"
+      ],
+      "palavras": [
+        "direitos humanos",
+        "mulher",
+        "criança",
+        "indígena",
+        "racial",
+        "aborto",
+        "família",
+        "gênero",
+        "deficiência"
+      ]
+    },
+    "Infraestrutura e cidades": {
+      "temas": [
+        "Viação, Transporte e Mobilidade",
+        "Cidades e Desenvolvimento Urbano",
+        "Comunicações"
+      ],
+      "palavras": [
+        "transporte",
+        "rodovia",
+        "ferrovia",
+        "porto",
+        "trânsito",
+        "mobilidade",
+        "urbano",
+        "habitação",
+        "telecomunica",
+        "internet"
+      ]
+    },
+    "Estado, política e eleições": {
+      "temas": [
+        "Administração Pública",
+        "Política, Partidos e Eleições",
+        "Processo Legislativo e Atuação Parlamentar",
+        "Direito Constitucional"
+      ],
+      "palavras": [
+        "eleitoral",
+        "eleição",
+        "partido",
+        "servidor",
+        "administração pública",
+        "emenda constitucional",
+        "congresso"
+      ]
+    },
+    "Ciência e tecnologia": {
+      "temas": [
+        "Ciência, Tecnologia e Inovação",
+        "Ciências Exatas e da Terra"
+      ],
+      "palavras": [
+        "tecnologia",
+        "inovação",
+        "inteligência artificial",
+        "dados pessoais",
+        "digital",
+        "pesquisa científica"
+      ]
+    },
+    "Relações exteriores": {
+      "temas": [
+        "Relações Internacionais e Comércio Exterior"
+      ],
+      "palavras": [
+        "acordo internacional",
+        "tratado",
+        "exterior",
+        "diplomat",
+        "mercosul"
+      ]
+    },
+    "Consumidor e direito civil": {
+      "temas": [
+        "Direito e Defesa do Consumidor",
+        "Direito Civil e Processual Civil"
+      ],
+      "palavras": [
+        "consumidor",
+        "código civil",
+        "processo civil",
+        "contrato"
+      ]
+    }
+  },
+  "modelo": {
+    "lambdaGlobal": 1,
+    "lambdaPartido": 20,
+    "lambdaIndividual": 8,
+    "kOffset": 8,
+    "fracaoTeste": 0.2
+  }
 }

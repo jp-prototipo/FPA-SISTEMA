@@ -1,6 +1,6 @@
 # Radar Legislativo FPA — configuração do Netlify
 [build]
-  command = "node scripts/build-data.mjs"
+  command = "npm run build"
   publish = "public"
 
 [build.environment]
@@ -25,3 +25,10 @@
     X-Content-Type-Options = "nosniff"
     Referrer-Policy = "strict-origin-when-cross-origin"
     X-Frame-Options = "SAMEORIGIN"
+
+# Proxy para a API do Senado
+[[redirects]]
+  from = "/api/senado/*"
+  to = "https://legis.senado.leg.br/dadosabertos/:splat"
+  status = 200
+  force = true

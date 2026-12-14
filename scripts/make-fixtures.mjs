@@ -37,7 +37,7 @@ const ementasAgro = [
   'Dispõe sobre a regularização fundiária em áreas rurais', 'Estabelece o marco temporal para demarcação de terras indígenas', 'Cria o programa de armazenagem em cooperativas',
   'Altera a tributação de insumos agropecuários', 'Dispõe sobre o autocontrole na inspeção sanitária', 'Institui incentivos ao etanol e ao biodiesel'
 ];
-const ementasOutras = ['Dispõe sobre o ensino médio integral', 'Altera o Código de Trânsito Brasileiro', 'Institui a semana nacional de saúde mental', 'Dispõe sobre segurança cibernética'];
+const ementasOutras = ['Dispõe sobre o ensino médio integral', 'Altera o Código de Trânsito Brasileiro', 'Institui a semana nacional de saúde mental', 'Dispõe sobre segurança cibernética', 'Altera a legislação do imposto de renda', 'Endurece penas para crimes violentos'];
 const temasAgro = ['Agricultura, Pecuária, Pesca e Extrativismo'];
 const anoAtual = new Date().getFullYear();
 let vid = 0, pid = 100000;
@@ -61,8 +61,10 @@ for (let ano = 2023; ano <= anoAtual; ano++) {
     vot.push({ id: idv, uri: '', data, dataHoraRegistro: data + 'T18:00:00', siglaOrgao: 'PLEN', idOrgao: 180, aprovacao: s > n ? 1 : 0, votosSim: s, votosNao: n, votosOutros: 0, descricao: tipoTxt });
     vp.push({ idVotacao: idv, proposicao_id: idProp, proposicao_siglaTipo: pick(['PL', 'PL', 'PLP', 'MPV', 'PEC']), proposicao_numero: 100 + Math.floor(rnd() * 4000), proposicao_ano: ano - Math.floor(rnd() * 3), proposicao_ementa: ementa });
     for (const [sig, o] of Object.entries(porP)) ori.push({ idVotacao: idv, siglaOrgao: 'PLEN', siglaBancada: sig, orientacao: o.S >= o.N ? 'Sim' : 'Não' });
-    ori.push({ idVotacao: idv, siglaOrgao: 'PLEN', siglaBancada: 'Governo', orientacao: isAgro ? (simEhAgro ? 'Não' : 'Sim') : 'Sim' });
-    await put(`${API}/proposicoes/${idProp}/temas`, isAgro ? [{ codTema: 40, tema: pick(temasAgro), relevancia: 0 }] : [{ codTema: 46, tema: 'Educação', relevancia: 0 }]);
+    { const gov = isAgro ? (simEhAgro ? 'Não' : 'Sim') : (rnd() < .7 ? 'Sim' : 'Não'), opo = gov === 'Sim' ? 'Não' : 'Sim';
+      ori.push({ idVotacao: idv, siglaOrgao: 'PLEN', siglaBancada: 'Governo', orientacao: gov }, { idVotacao: idv, siglaOrgao: 'PLEN', siglaBancada: 'Oposição', orientacao: opo },
+        { idVotacao: idv, siglaOrgao: 'PLEN', siglaBancada: 'Maioria', orientacao: rnd() < .8 ? gov : opo }, { idVotacao: idv, siglaOrgao: 'PLEN', siglaBancada: 'Minoria', orientacao: opo }); }
+    await put(`${API}/proposicoes/${idProp}/temas`, isAgro ? [{ codTema: 40, tema: pick(temasAgro), relevancia: 0 }] : [{ codTema: 46, tema: /ensino/.test(ementa) ? 'Educação' : /Trânsito/.test(ementa) ? 'Viação, Transporte e Mobilidade' : /saúde/.test(ementa) ? 'Saúde' : /imposto/.test(ementa) ? 'Economia' : /crimes/.test(ementa) ? 'Segurança Pública' : 'Ciência, Tecnologia e Inovação', relevancia: 0 }]);
   }
   for (const [n, d] of [['votacoes', vot], ['votacoesVotos', votos], ['votacoesOrientacoes', ori], ['votacoesProposicoes', vp]])
     await put(`https://dadosabertos.camara.leg.br/arquivos/${n}/json/${n}-${ano}.json`, d);
@@ -76,3 +78,35 @@ for (const [sigla, nome, n] of coms) {
   await put(`${API}/orgaos/${o}/membros?itens=100`, pool.map((d, i) => ({ id: d.id, nome: d.nome, siglaPartido: d.siglaPartido, siglaUf: d.siglaUf, titulo: i === 0 ? 'Presidente' : i < 3 ? `${i}º Vice-Presidente` : 'Titular', codTitulo: i, dataInicio: '2025-03-01', dataFim: null })));
 }
 console.log('fixtures em', DIR);
+
+// ---------- Senado (fictício) ----------
+const SEN = 'https://legis.senado.leg.br/dadosabertos';
+const putS = (p, d) => fs.writeFile(path.join(DIR, 'senado' + p.replace(/[^a-zA-Z0-9]+/g, '_') + '.json'), JSON.stringify(d));
+const sen = []; let sid = 7000;
+for (const [sigla, n, p] of [['PF', 7, .15], ['PA', 9, .2], ['PB', 8, .35], ['PE', 9, .55], ['PD', 10, .45], ['PC', 14, .72], ['PH', 10, .8], ['PG', 14, .9]])
+  for (let i = 0; i < n; i++) sen.push({ id: ++sid, nome: `${pick(nomes)} ${pick(sobren)}`, partido: sigla, uf: pick(ufs), al: Math.min(.97, Math.max(.03, p + (rnd() - .5) * .45)), gov: ['PF', 'PA', 'PB', 'PE'].includes(sigla) });
+await putS('/senador/lista/atual.json', { ListaParlamentarEmExercicio: { Parlamentares: { Parlamentar: sen.map(s => ({ IdentificacaoParlamentar: { CodigoParlamentar: String(s.id), NomeParlamentar: s.nome, SiglaPartidoParlamentar: s.partido, UfParlamentar: s.uf, UrlFotoParlamentar: null } })) } } });
+const colegs = [['1307', 'CRA', 'Comissão de Agricultura e Reforma Agrária', 17], ['50', 'CMA', 'Comissão de Meio Ambiente', 17], ['38', 'CAE', 'Comissão de Assuntos Econômicos', 27], ['34', 'CCJ', 'Comissão de Constituição, Justiça e Cidadania', 27], ['9999', 'FPAGRO', 'Frente Parlamentar Mista da Agropecuária', 0]];
+await putS('/comissao/lista/colegiados.json', { ListaColegiados: { Colegiados: { Colegiado: colegs.map(([Codigo, Sigla, Nome]) => ({ Codigo, Sigla, Nome })) } } });
+for (const [cod, , , n] of colegs) {
+  const ms = n ? [...sen].sort(() => rnd() - .5).slice(0, n) : sen.filter(s => rnd() < s.al);
+  await putS(`/composicao/comissao/${cod}.json`, { ComposicaoComissao: { Membros: { Membro: ms.map((s, i) => ({ IdentificacaoParlamentar: { CodigoParlamentar: String(s.id), NomeParlamentar: s.nome }, DescricaoParticipacao: 'Titular', DescricaoCargo: i === 0 ? 'Presidente' : undefined })) } } });
+}
+let seq = 4000;
+for (let ano = 2023; ano <= anoAtual; ano++) {
+  const lista = [], porData = {};
+  for (let k = 0; k < 30; k++) {
+    const isAgro = rnd() < .6, simEhAgro = rnd() < .75, s = ++seq;
+    const data = `${ano}-${String(2 + Math.floor(rnd() * 10)).padStart(2, '0')}-${String(1 + Math.floor(rnd() * 27)).padStart(2, '0')}`;
+    const votos = sen.filter(() => rnd() > .1).map(x => { const pro = rnd() < (isAgro ? x.al : .5); return { codigoParlamentar: x.id, nomeParlamentar: x.nome, siglaPartidoParlamentar: x.partido, siglaUFParlamentar: x.uf, siglaVotoParlamentar: pro === simEhAgro ? 'Sim' : 'Não' }; });
+    const sim = votos.filter(v => v.siglaVotoParlamentar === 'Sim').length;
+    lista.push({ codigoSessaoVotacao: 90000 + s, sequencialVotacao: s, dataSessao: data, sigla: 'PL', numero: String(100 + k), ano, identificacao: `PL ${100 + k}/${ano}`, ementa: isAgro ? pick(ementasAgro) : pick(ementasOutras), descricaoVotacao: pick(['Votação do Projeto de Lei', 'Requerimento de urgência', 'Emenda de Plenário']), resultadoVotacao: sim > votos.length - sim ? 'A' : 'R', votacaoSecreta: 'N', informeLegislativo: { siglaColegiado: 'PLEN' }, votos });
+    const gv = isAgro ? (simEhAgro ? 'NÃO' : 'SIM') : (rnd() < .7 ? 'SIM' : 'NÃO'), op = gv === 'SIM' ? 'NÃO' : 'SIM';
+    const ori = [{ partido: 'Governo', voto: gv }, { partido: 'Oposição', voto: op }, { partido: 'Maioria', voto: gv }, { partido: 'Minoria', voto: op }];
+    for (const p of ['PA', 'PB', 'PC', 'PD', 'PE', 'PF', 'PG', 'PH']) { const vs = votos.filter(v => v.siglaPartidoParlamentar === p); const ss = vs.filter(v => v.siglaVotoParlamentar === 'Sim').length; ori.push({ partido: p, voto: ss >= vs.length - ss ? 'SIM' : 'NÃO' }); }
+    (porData[data] ||= []).push({ sequencialVotacao: s, orientacoesLideranca: ori });
+  }
+  await putS(`/votacao?ano=${ano}`, lista);
+  for (const [d, vs] of Object.entries(porData)) await putS(`/plenario/votacao/orientacaoBancada/${d.replace(/-/g, '')}.json`, { votacoes: vs });
+}
+console.log('fixtures do Senado criadas');

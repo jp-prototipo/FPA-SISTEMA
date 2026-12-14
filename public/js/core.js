@@ -20,18 +20,25 @@ export async function load(nome) {
   if (!cache[nome]) cache[nome] = fetch(`data/${nome}.json`, { cache: 'no-cache' }).then(r => { if (!r.ok) throw new Error(`data/${nome}.json: ${r.status}`); return r.json(); });
   return cache[nome];
 }
-export async function loadAll() {
-  const [meta, deputados, partidos, votacoes, votos, comissoes] = await Promise.all(['meta', 'deputados', 'partidos', 'votacoes', 'votos', 'comissoes'].map(load));
+export const TERMOS = {
+  camara: { casa: 'camara', nome: 'Câmara dos Deputados', curto: 'Câmara', plural: 'Deputados', pluralMin: 'deputados', sing: 'Deputado', singMin: 'deputado', trat: 'Dep.', absoluta: 257, pec: 308, total: 513 },
+  senado: { casa: 'senado', nome: 'Senado Federal', curto: 'Senado', plural: 'Senadores', pluralMin: 'senadores', sing: 'Senador', singMin: 'senador', trat: 'Sen.', absoluta: 41, pec: 49, total: 81 }
+};
+export async function loadAll(casa = 'camara') {
+  const pre = casa === 'senado' ? 'senado-' : '';
+  const [meta, deputados, partidos, votacoes, votos, comissoes, orientacoes] = await Promise.all(['meta', 'deputados', 'partidos', 'votacoes', 'votos', 'comissoes', 'orientacoes'].map(n => load(pre + n).catch(() => null)));
+  if (!meta || !deputados) throw new Error('dados da casa indisponíveis');
   const depById = new Map(deputados.map(d => [d.id, d]));
   const idx = new Map(votos.deputados.map((id, i) => [id, i]));
   const votoDe = (votId, depId) => { const s = votos.votos[votId]; const i = idx.get(depId); return s && i != null ? s[i] : '-'; };
-  return { meta, deputados, partidos, votacoes, votos, comissoes, depById, votoDe, emExercicio: deputados.filter(d => d.exercicio) };
+  return { casa, T: TERMOS[casa], meta, deputados, partidos: partidos || [], votacoes: votacoes || [], votos: votos || { deputados: [], votos: {} }, comissoes: comissoes || [], orientacoes, partidoBySigla: new Map((partidos || []).map(p => [p.sigla, p])), depById, votoDe, emExercicio: deputados.filter(d => d.exercicio) };
 }
 
-// API da Câmara: no Netlify passa pelo proxy /api/camara (sem problema de CORS); localmente vai direto.
-const API_DIRETA = 'https://dadosabertos.camara.leg.br/api/v2';
-export async function camara(pathQuery) {
-  const bases = location.protocol === 'file:' ? [API_DIRETA] : ['/api/camara', API_DIRETA];
+// APIs oficiais: no Netlify passam pelo proxy /api/camara e /api/senado (sem problema de CORS); fora dele vão direto.
+const DIRETA = { camara: 'https://dadosabertos.camara.leg.br/api/v2', senado: 'https://legis.senado.leg.br/dadosabertos' };
+export const camara = pq => api('camara', pq);
+export async function api(casa, pathQuery) {
+  const bases = location.protocol === 'file:' ? [DIRETA[casa]] : ['/api/' + casa, DIRETA[casa]];
   let erro;
   for (const b of bases) {
     try {
@@ -80,4 +87,29 @@ export function phi(z) {
   const t = 1 / (1 + 0.2316419 * Math.abs(z)), d = 0.3989423 * Math.exp(-z * z / 2);
   const p = d * t * (0.3193815 + t * (-0.3565638 + t * (1.781478 + t * (-1.821256 + t * 1.330274))));
   return z > 0 ? 1 - p : p;
+}
+
+// ---------- modelo por orientações (v1) ----------
+export const FONTES = ['GOV', 'OPOS', 'MAI', 'MIN', 'PART', 'FPA'];
+export const FONTE_NOME = { GOV: 'Governo', OPOS: 'Oposição', MAI: 'Maioria', MIN: 'Minoria', PART: 'Partido', FPA: 'FPA' };
+export const sig = z => 1 / (1 + Math.exp(-z));
+// cenário: { GOV, OPOS, MAI, MIN, FPA } em -1/0/1 e partidos: { sigla: -1/0/1 | undefined (modelo) }
+export function probPartido(D, sigla, c) {
+  const w = D.partidoBySigla.get(sigla)?.wOri || D.meta.modelo?.oriGeral || [0, 0, 0, 0, 0, 0];
+  return sig(w[0] + w[1] * c.GOV + w[2] * c.OPOS + w[3] * c.MAI + w[4] * c.MIN + w[5] * c.FPA);
+}
+export function probVoto(D, d, c, categoria) {
+  const ov = c.partidos?.[d.partido];
+  const part = ov === undefined || ov === '' ? 2 * probPartido(D, d.partido, c) - 1 : Number(ov);
+  const x = [1, c.GOV, c.OPOS, c.MAI, c.MIN, part, c.FPA];
+  const w = d.w || D.meta.modelo?.geral || [0, 0, 0, 0, 0, 0, 0];
+  let z = 0; const contrib = [];
+  for (let k = 0; k < 7; k++) { z += w[k] * x[k]; if (k) contrib.push([FONTES[k - 1], w[k] * x[k]]); }
+  if (categoria && d.off?.[categoria]) { z += d.off[categoria]; contrib.push(['TEMA', d.off[categoria]]); }
+  return { p: Math.min(0.99, Math.max(0.01, sig(z))), contrib, part };
+}
+export function foto(d, tam = 40) {
+  const ini = esc(d.nome.split(' ').filter(Boolean).map(s => s[0]).slice(0, 2).join(''));
+  const src = String(d.foto || '').replace(/^http:/, 'https:');
+  return `<span class="foto" style="width:${tam}px;height:${tam}px;font-size:${Math.round(tam * .36)}px">${ini}${src ? `<img src="${esc(src)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()">` : ''}</span>`;
 }
