@@ -1,6 +1,6 @@
 {
   "name": "radar-legislativo-fpa",
-  "version": "0.24.0",
+  "version": "0.27.0",
   "private": true,
   "type": "module",
   "description": "Radar Legislativo da Frente Parlamentar da Agropecuária: votações, partidos, comissões, deputados e previsão de placar com dados abertos da Câmara.",

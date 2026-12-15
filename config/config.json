@@ -415,7 +415,7 @@
     "todasDesde": "2025-01-01"
   },
   "autoridade": {
-    "_explicacao": "Índice de autoridade. anoInicial: desde quando contar autorias e relatorias. diasParada: sem andamento há mais desses dias = parada. pesos: participação de cada dimensão na nota final (somam 1). cargos: regras de pontuação, avaliadas em ordem (vale a primeira que casar); 'titulo' e 'orgao' são expressões regulares sem acento e em minúsculas; 'escalaBancada' faz o peso variar entre peso e pesoMax conforme o tamanho da bancada. comissoes: peso da presidência de cada comissão (vice vale 35% disso). eleicoes: arquivos de dados abertos do TSE com a votação por candidato (lidos uma vez e guardados em data/tse-<ano>.json); senadores eleitos em 2018 vêm do arquivo de 2018.",
+    "_explicacao": "Índice de autoridade. anoInicial: desde quando contar autorias e relatorias. diasParada: sem andamento há mais desses dias = parada. pesos: participação de cada dimensão na nota final (somam 1). cargos: regras de pontuação, avaliadas em ordem (vale a primeira que casar); 'titulo' e 'orgao' são expressões regulares sem acento e em minúsculas; 'escalaBancada' faz o peso variar entre peso e pesoMax conforme o tamanho da bancada. comissoes: peso da presidência de cada comissão (vice vale 35% disso). eleicoes: arquivos de dados abertos do TSE com a votação por candidato, em ordem de prioridade (2026 primeiro; quem não concorreu em 2026 usa a eleição anterior). Cada arquivo é baixado uma vez e guardado em data/tse-<ano>.json; no máximo um download novo por atualização, para não estourar o tempo do build.",
     "anoInicial": 2019,
     "diasParada": 180,
     "pesos": {
@@ -425,6 +425,12 @@
       "experiencia": 0.1
     },
     "eleicoes": [
+      {
+        "ano": 2026,
+        "zip": "https://cdn.tse.jus.br/estatistica/sead/odsele/votacao_candidato_munzona/votacao_candidato_munzona_2026.zip",
+        "cargoCamara": 6,
+        "cargoSenado": 5
+      },
       {
         "ano": 2022,
         "zip": "https://cdn.tse.jus.br/estatistica/sead/odsele/votacao_candidato_munzona/votacao_candidato_munzona_2022.zip",

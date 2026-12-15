@@ -98,6 +98,8 @@ async function baseTSE({ ano, url, cargos = [5, 6], OUT, log }) {
     try { const r = await fetch(`${process.env.URL}/data/tse-${ano}.json`); if (r.ok) { const j = await r.json(); if (j?.ufs && Object.keys(j.ufs).length) { await fs.mkdir(OUT, { recursive: true }); await fs.writeFile(arq, JSON.stringify(j)); log(`TSE ${ano}: resumo reaproveitado do site publicado`); return j; } } } catch {}
   }
   if (!url) return null;
+  if (baseTSE.baixou) { log(`TSE ${ano}: fica para a próxima atualização (um download por vez)`); return null; }
+  baseTSE.baixou = true;
   log(`TSE ${ano}: baixando ${url}`);
   const ctrl = new AbortController(), limite = setTimeout(() => ctrl.abort(), 8 * 60e3); // não estoura o tempo do build
   const r = await fetch(url, { signal: ctrl.signal, headers: { 'user-agent': 'Mozilla/5.0 (RadarFPA; dados abertos)' } });
@@ -143,18 +145,23 @@ async function baseTSE({ ano, url, cargos = [5, 6], OUT, log }) {
 }
 
 export async function votosEleicao({ eleicoes = [], cargo, atuais, OUT = 'public/data', log = () => {} }) {
-  const out = new Map(); out.status = { ufs: 0, falhas: [], encontrados: 0, em: new Date().toISOString() };
+  const out = new Map(); out.status = { ufs: 0, falhas: [], encontrados: 0, porAno: {}, pendentes: [], em: new Date().toISOString() };
+  const primeiro = eleicoes[0]?.ano;
   for (const el of eleicoes) {
     const cod = Number(el[cargo]); if (!cod) continue;
     let base = null;
     try { base = await baseTSE({ ano: el.ano, url: el.zip, OUT, log }); } catch (e) { out.status.falhas.push(`${el.ano}: ${e.message}`); }
-    if (!base) continue;
+    if (!base) { out.status.pendentes.push(el.ano); continue; }
     out.status.ufs = Math.max(out.status.ufs, Object.keys(base.ufs).length);
     for (const a of atuais.values()) {
       if (out.has(a.id)) continue;
       const cands = (base.ufs[a.uf] || []).filter(x => x.cargo === cod);
       const hits = cands.filter(x => (x.nm && (nomeBate(a.nome, x.nm) || nomeBate(x.nm, a.nome) || norm(x.nm) === norm(a.nome))) || (x.nc && nomeBate(a.nome, x.nc))).sort((p, q) => q.votos - p.votos);
-      if (hits[0]) out.set(a.id, { votos: hits[0].votos, pct: hits[0].pct, eleito: /eleito/i.test(hits[0].sit) && !/nao eleito|não eleito/i.test(hits[0].sit), ano: el.ano });
+      if (hits[0]) {
+        const sit = norm(hits[0].sit);
+        out.set(a.id, { votos: hits[0].votos, pct: hits[0].pct, eleito: /eleit/.test(sit) && !/nao eleit/.test(sit), situacao: /nao eleit/.test(sit) ? 'não eleito' : /suplente/.test(sit) ? 'suplente' : /eleit/.test(sit) ? 'eleito' : hits[0].sit.toLowerCase(), ano: el.ano, semCandidatura: el.ano !== primeiro && !!out.status.porAno[primeiro] });
+        out.status.porAno[el.ano] = (out.status.porAno[el.ano] || 0) + 1;
+      }
     }
   }
   out.status.encontrados = out.size;

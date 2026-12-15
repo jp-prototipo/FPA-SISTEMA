@@ -132,7 +132,8 @@ Só aparecem seguidores de contas profissionais. Os perfis são lidos dos links 
 
 O botão "Ler com IA e indicar" envia o texto do projeto e o perfil dos 40 parlamentares mais bem avaliados pelo sistema para o Claude (Anthropic), que devolve um resumo, pontos sensíveis, posição sugerida e os 5 nomes com melhor perfil, com justificativa. Só funciona para quem está logado.
 
-1. Crie uma conta em console.anthropic.com e, em API Keys, gere uma chave.
-2. No Netlify, crie a variável ANTHROPIC_API_KEY com essa chave (opcional: ANTHROPIC_MODEL para trocar o modelo) e faça um novo deploy.
+Opção gratuita (recomendada): Groq.
+1. Crie uma conta em console.groq.com (não pede cartão) e, em API Keys, gere uma chave (começa com gsk_).
+2. No Netlify, crie a variável GROQ_API_KEY com essa chave e faça um novo deploy. Opcional: GROQ_MODEL para escolher o modelo.
 
-Cada leitura custa alguns centavos de dólar, cobrados na conta da Anthropic.
+Opção paga: Anthropic (Claude). Crie a chave em console.anthropic.com e cadastre como ANTHROPIC_API_KEY. Se as duas chaves existirem, o sistema usa o Groq.

@@ -372,7 +372,7 @@ ${kpi('Propostas paradas', num(a.propParadas), `sem andamento há mais de ${dias
 ${kpi('Relatorias aprovadas', num(a.relAprov), `de ${num(a.relTotal)} relatorias`)}
 ${kpi('Relatorias paradas', num(a.relParadas), `aproveitamento de ${x.ef}% entre aprovadas e paradas`)}
 ${kpi('Tempo de casa', a.anosCasa != null ? `${a.anosCasa} ${a.anosCasa === 1 ? 'ano' : 'anos'}` : '–', desde)}
-${kpi('Votos na eleição', num(x.votos), m.votos ? 'informado pela equipe' : a.eleicao ? `${a.eleicao.pct != null ? String(a.eleicao.pct).replace('.', ',') + '% dos válidos na UF · ' : ''}${a.eleicao.ano}` : 'não encontrado no TSE')}
+${kpi(`Votos na eleição${a.eleicao?.ano && !m.votos ? ' de ' + a.eleicao.ano : ''}`, num(x.votos), m.votos ? 'informado pela equipe' : a.eleicao ? `${a.eleicao.pct != null ? String(a.eleicao.pct).replace('.', ',') + '% dos válidos na UF' : ''}${a.eleicao.situacao ? ' · ' + a.eleicao.situacao : ''}${a.eleicao.semCandidatura ? ' · não concorreu em ' + (D.meta.autoridade?.eleicaoPrincipal || 2026) : ''}` : 'não encontrado no TSE')}
 ${kpi('Seguidores no Instagram', num(x.seg), igManual ? 'informado pela equipe' : ig ? `@${esc(ig.u)} · lido ${ig.fonte === 'apify' ? 'pelo Apify' : 'na API da Meta'} em ${dataBR(ig.em)}` : 'sem dado ainda')}
 ${kpi('Votos no lado vencedor', a.vitoria != null ? a.vitoria + '%' : '–', `em ${num(a.votosPlenario)} votações nominais`)}
 ${kpi('Colegas que votam junto', num(a.puxa), 'votam igual em 90% ou mais das votações em comum')}</div>
@@ -1432,7 +1432,7 @@ ${[['tema', 'Afinidade com o tema (projetos de autoria)'], ['fala', 'Fala sobre 
     if (!st.texto.trim() || st.texto.trim().length < 30) { msg.textContent = 'Escreva ao menos uma frase sobre o projeto.'; return; }
     if (!POS.logado()) { abrirLogin(); return; }
     calc(); const cands = ultimo.slice(0, 40).map(perfil);
-    btn.disabled = true; btn.textContent = 'Lendo o projeto…'; msg.textContent = `Analisando o texto e ${cands.length} perfis. Leva de 10 a 30 segundos.`;
+    btn.disabled = true; btn.textContent = 'Lendo o projeto…'; msg.textContent = 'Analisando o texto e os perfis mais bem avaliados. Leva de 10 a 30 segundos.';
     try {
       const temas = [...document.querySelectorAll('#iTemas .chip')].map(c => c.textContent);
       const r = await POS.lerComIA({ texto: st.texto, casa: D.casa, papel: st.papel, colegiado: st.universo === 'PLEN' ? 'Plenário' : st.universo, temas, candidatos: cands });
@@ -1488,7 +1488,7 @@ function integracoesHTML() {
     : ['Sem resultados', 'am', 'A chave está cadastrada, mas nenhum perfil voltou com dados. Veja os avisos abaixo.'];
   return `<section class="pnl" style="margin-bottom:22px"><div class="pnl-h"><div><h2>Integrações</h2><div class="sub">Situação na última atualização dos dados (${quando}).</div></div></div>
 <div class="dest"><span><b>Instagram (Apify${ig?.meta ? ' e API da Meta' : ''})</b><div class="sub">${esc(estado[2])}</div>${ig?.avisos?.length ? `<details style="margin-top:6px"><summary style="cursor:pointer;font-size:13px">Avisos da atualização</summary><ul style="font-size:12.5px;margin:6px 0 0;padding-left:18px">${ig.avisos.map(a => `<li>${esc(a)}</li>`).join('')}</ul></details>` : ''}</span><span class="chip ${estado[1]}">${estado[0]}</span></div>
-${(() => { const t = D.meta.tse; const e = !t ? ['Sem informação', 'n', 'A última atualização foi feita antes desta versão. Faça um novo deploy.'] : t.encontrados ? ['Funcionando', 'g', `${t.encontrados} parlamentares com votos de 2022 (${t.ufs} estados no arquivo do TSE).`] : ['Sem resultados', 'rd', `Não foi possível ler o arquivo de resultados do TSE.${t.falhas?.length ? ' Primeiro erro: ' + t.falhas[0] : ''}`];
+${(() => { const t = D.meta.tse; const e = !t ? ['Sem informação', 'n', 'A última atualização foi feita antes desta versão. Faça um novo deploy.'] : t.encontrados ? ['Funcionando', 'g', `${t.encontrados} parlamentares com votos (${Object.entries(t.porAno || {}).sort((x, y) => y[0] - x[0]).map(([an, n]) => `${n} de ${an}`).join(', ')}).${t.pendentes?.length ? ' Ainda a ler: ' + t.pendentes.join(', ') + ' (entra nas próximas atualizações).' : ''}`] : ['Sem resultados', 'rd', `Não foi possível ler o arquivo de resultados do TSE.${t.falhas?.length ? ' Primeiro erro: ' + t.falhas[0] : ''}`];
   return `<div class="dest"><span><b>Votos na eleição (TSE)</b><div class="sub">${esc(e[2])} Quem ficar sem o dado pode ter os votos informados no perfil, em “Completar dados”.</div></span><span class="chip ${e[1]}">${e[0]}</span></div>`; })()}</section>`;
 }
 async function vEquipe() {

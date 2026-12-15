@@ -1,7 +1,9 @@
-// Leitura de projetos por inteligência artificial (Claude, da Anthropic) para a aba Indicação.
+// Leitura de projetos por inteligência artificial para a aba Indicação.
 // POST /api/ia  { texto, casa, papel, colegiado, temas, candidatos: [...] }
-// Exige login da equipe (cabeçalhos x-usuario e x-senha) e a variável ANTHROPIC_API_KEY no Netlify.
-// Opcional: ANTHROPIC_MODEL (padrão claude-sonnet-5-5).
+// Exige login da equipe (cabeçalhos x-usuario e x-senha) e uma chave de IA no Netlify:
+//  - GROQ_API_KEY (gratuita, console.groq.com; opcional GROQ_MODEL), ou
+//  - ANTHROPIC_API_KEY (paga, console.anthropic.com; opcional ANTHROPIC_MODEL).
+// Se as duas existirem, usa o Groq.
 import { getStore } from '@netlify/blobs';
 import { scryptSync, timingSafeEqual } from 'node:crypto';
 
@@ -29,32 +31,77 @@ Responda APENAS com um objeto JSON, sem texto antes ou depois, neste formato:
 "indicados":[{"id":0,"motivo":"","pontos_fortes":[""],"ressalvas":[""]}],
 "evitar":[{"id":0,"motivo":""}]}`;
 
+// remove espaços, quebras de linha e aspas que às vezes vêm junto ao colar a chave no Netlify
+const limpa = v => String(v || '').trim().replace(/^["'\s]+|["'\s]+$/g, '');
+const chaveAPI = () => limpa(process.env.ANTHROPIC_API_KEY), chaveGroq = () => limpa(process.env.GROQ_API_KEY);
+// modelos gratuitos do Groq, em ordem de preferência (o primeiro que existir é usado)
+const MODELOS_GROQ = ['openai/gpt-oss-120b', 'llama-3.3-70b-versatile', 'openai/gpt-oss-20b'];
+async function viaGroq(sistema, pedido) {
+  const modelos = process.env.GROQ_MODEL ? [limpa(process.env.GROQ_MODEL)] : MODELOS_GROQ;
+  let ultimo = null;
+  for (const model of modelos) {
+    const r = await fetch('https://api.groq.com/openai/v1/chat/completions', {
+      method: 'POST', headers: { 'content-type': 'application/json', authorization: `Bearer ${chaveGroq()}` },
+      body: JSON.stringify({ model, temperature: 0.3, max_tokens: 2500, response_format: { type: 'json_object' }, messages: [{ role: 'system', content: sistema }, { role: 'user', content: pedido }] })
+    }).catch(e => ({ ok: false, status: 0, text: async () => e.message }));
+    if (r.ok) { const j = await r.json(); return { ok: true, texto: j.choices?.[0]?.message?.content || '' }; }
+    const t = await r.text(); ultimo = { status: r.status, t };
+    if (!(r.status === 404 || /model.*(not found|decommissioned|does not exist)/i.test(t))) break; // só tenta o próximo modelo se este não existir
+  }
+  return { ok: false, ...ultimo };
+}
+const MSG_GROQ = {
+  401: 'O Groq recusou a chave. Confira no Netlify se a variável GROQ_API_KEY tem a chave completa (começa com gsk_), sem espaços, e faça um novo deploy.',
+  413: 'O pedido ficou grande demais para o plano gratuito. Encurte o texto do projeto e tente de novo.',
+  429: 'O limite gratuito do Groq foi atingido (por minuto ou por dia). Espere um pouco e tente de novo.'
+};
+const MSG = {
+  401: 'A Anthropic recusou a chave. Confira no Netlify se a variável ANTHROPIC_API_KEY tem a chave completa (começa com sk-ant-), sem espaços, e se ela não foi apagada em console.anthropic.com. Depois faça um novo deploy.',
+  403: 'A chave não tem permissão para usar a API. Verifique a chave e o espaço de trabalho em console.anthropic.com.',
+  404: 'O modelo configurado não foi encontrado. Remova ou corrija a variável ANTHROPIC_MODEL no Netlify.',
+  429: 'Muitas leituras seguidas ou limite da conta atingido. Espere um minuto e tente de novo.',
+  529: 'A IA está sobrecarregada agora. Tente de novo em alguns minutos.'
+};
 export default async (req) => {
   if (req.method !== 'POST') return json({ erro: 'Use POST.' }, 405);
-  if (!process.env.ANTHROPIC_API_KEY) return json({ erro: 'A leitura por IA ainda não foi ligada: falta a variável ANTHROPIC_API_KEY no Netlify.' }, 503);
+  const usarGroq = !!chaveGroq();
+  if (!usarGroq && !chaveAPI()) return json({ erro: 'A leitura por IA ainda não foi ligada: cadastre a variável GROQ_API_KEY (gratuita, em console.groq.com) no Netlify e faça um novo deploy.' }, 503);
+  if (!usarGroq && !chaveAPI().startsWith('sk-ant-')) return json({ erro: 'A variável ANTHROPIC_API_KEY no Netlify não é uma chave válida. Para usar a IA gratuita, crie uma chave em console.groq.com e cadastre como GROQ_API_KEY no Netlify.' }, 503);
   if (!(await autenticar(req))) return json({ erro: 'Entre com seu usuário para usar a leitura por IA.' }, 401);
   let b; try { b = await req.json(); } catch { return json({ erro: 'Pedido inválido.' }, 400); }
   const texto = String(b.texto || '').slice(0, 12000).trim();
   if (texto.length < 30) return json({ erro: 'Escreva ao menos uma frase sobre o projeto.' }, 400);
-  const candidatos = (b.candidatos || []).slice(0, 45);
+  // no plano gratuito o pedido precisa ser menor: menos candidatos e texto mais curto
+  const candidatos = (b.candidatos || []).slice(0, usarGroq ? 22 : 45);
   const pedido = `Casa: ${b.casa === 'senado' ? 'Senado Federal' : 'Câmara dos Deputados'}
 Papel: ${b.papel === 'autor' ? 'autoria do projeto' : 'relatoria'}
 Colegiado: ${b.colegiado || 'Plenário'}
 Temas identificados automaticamente: ${(b.temas || []).join(', ') || 'nenhum'}
 
 PROJETO:
-${texto}
+${usarGroq ? texto.slice(0, 5000) : texto}
 
 PARLAMENTARES (JSON):
 ${JSON.stringify(candidatos)}`;
-  const r = await fetch('https://api.anthropic.com/v1/messages', {
-    method: 'POST',
-    headers: { 'content-type': 'application/json', 'x-api-key': process.env.ANTHROPIC_API_KEY, 'anthropic-version': '2023-06-01' },
-    body: JSON.stringify({ model: process.env.ANTHROPIC_MODEL || 'claude-sonnet-5-5', max_tokens: 2500, system: SISTEMA, messages: [{ role: 'user', content: pedido }] })
-  }).catch(e => ({ ok: false, status: 0, text: async () => e.message }));
-  if (!r.ok) { const t = await r.text(); return json({ erro: `A IA não respondeu (${r.status}). ${t.slice(0, 200)}` }, 502); }
-  const j = await r.json();
-  const saida = (j.content || []).map(c => c.text || '').join('');
+  let saida = '';
+  if (usarGroq) {
+    const g = await viaGroq(SISTEMA, pedido);
+    if (!g.ok) return json({ erro: MSG_GROQ[g.status] || (/rate limit|tokens per/i.test(g.t || '') ? MSG_GROQ[429] : `A IA não respondeu (${g.status}). ${String(g.t || '').slice(0, 200)}`) }, 502);
+    saida = g.texto;
+  } else {
+    const r = await fetch('https://api.anthropic.com/v1/messages', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', 'x-api-key': chaveAPI(), 'anthropic-version': '2023-06-01' },
+      body: JSON.stringify({ model: process.env.ANTHROPIC_MODEL || 'claude-sonnet-5-5', max_tokens: 2500, system: SISTEMA, messages: [{ role: 'user', content: pedido }] })
+    }).catch(e => ({ ok: false, status: 0, text: async () => e.message }));
+    if (!r.ok) {
+      const t = await r.text();
+      const credito = /credit balance|billing/i.test(t) ? 'A conta da Anthropic está sem créditos. Adicione créditos em console.anthropic.com → Billing.' : null;
+      return json({ erro: credito || MSG[r.status] || `A IA não respondeu (${r.status}). ${t.slice(0, 200)}` }, 502);
+    }
+    const j = await r.json();
+    saida = (j.content || []).map(c => c.text || '').join('');
+  }
   const ini = saida.indexOf('{'), fim = saida.lastIndexOf('}');
   let dados; try { dados = JSON.parse(saida.slice(ini, fim + 1)); } catch { return json({ erro: 'A IA respondeu fora do formato esperado. Tente de novo.' }, 502); }
   const ids = new Set(candidatos.map(c => c.id));
