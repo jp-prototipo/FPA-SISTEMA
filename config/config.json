@@ -393,26 +393,29 @@
     "fracaoTeste": 0.2
   },
   "nucleoFPA": {
-    "_instrucoes": "Lideranças cujo voto majoritário define a orientação histórica da FPA quando não há posição registrada pela equipe. Use o nome parlamentar.",
+    "_instrucoes": "Lideranças cujo voto majoritário define a posição da FPA quando a equipe não registrou posição. Nas votações do agro vale para todo o período; nas demais votações do Plenário, a partir de 'todasDesde'. Empate ou votos abaixo do mínimo: sem posição. Use o nome parlamentar.",
     "camara": [
       "Pedro Lupion",
       "Arnaldo Jardim",
+      "Pezenti",
+      "Alceu Moreira",
       "Tião Medeiros",
       "Zé Vitor",
-      "Pezenti",
       "Evair de Melo"
     ],
     "senado": [
       "Tereza Cristina",
+      "Zequinha Marinho",
       "Jaime Bagattoli"
     ],
     "minimoVotos": {
       "camara": 2,
-      "senado": 1
-    }
+      "senado": 2
+    },
+    "todasDesde": "2025-01-01"
   },
   "autoridade": {
-    "_explicacao": "Índice de autoridade. anoInicial: desde quando contar autorias e relatorias. diasParada: sem andamento há mais desses dias = parada. pesos: participação de cada dimensão na nota final (somam 1). cargos: regras de pontuação, avaliadas em ordem (vale a primeira que casar); 'titulo' e 'orgao' são expressões regulares sem acento e em minúsculas; 'escalaBancada' faz o peso variar entre peso e pesoMax conforme o tamanho da bancada. comissoes: peso da presidência de cada comissão (vice vale 35% disso). eleicoes: arquivos públicos de resultado do TSE (em 2022, deputados e senadores estão na eleição 546, a estadual do 1º turno).",
+    "_explicacao": "Índice de autoridade. anoInicial: desde quando contar autorias e relatorias. diasParada: sem andamento há mais desses dias = parada. pesos: participação de cada dimensão na nota final (somam 1). cargos: regras de pontuação, avaliadas em ordem (vale a primeira que casar); 'titulo' e 'orgao' são expressões regulares sem acento e em minúsculas; 'escalaBancada' faz o peso variar entre peso e pesoMax conforme o tamanho da bancada. comissoes: peso da presidência de cada comissão (vice vale 35% disso). eleicoes: arquivos de dados abertos do TSE com a votação por candidato (lidos uma vez e guardados em data/tse-<ano>.json); senadores eleitos em 2018 vêm do arquivo de 2018.",
     "anoInicial": 2019,
     "diasParada": 180,
     "pesos": {
@@ -424,9 +427,14 @@
     "eleicoes": [
       {
         "ano": 2022,
-        "url": "https://resultados.tse.jus.br/oficial/ele2022/546/dados-simplificados/{uf}/{uf}-c{cargo}-e000546-r.json",
-        "cargoCamara": "0006",
-        "cargoSenado": "0005"
+        "zip": "https://cdn.tse.jus.br/estatistica/sead/odsele/votacao_candidato_munzona/votacao_candidato_munzona_2022.zip",
+        "cargoCamara": 6,
+        "cargoSenado": 5
+      },
+      {
+        "ano": 2018,
+        "zip": "https://cdn.tse.jus.br/estatistica/sead/odsele/votacao_candidato_munzona/votacao_candidato_munzona_2018.zip",
+        "cargoSenado": 5
       }
     ],
     "combinacaoCargos": {

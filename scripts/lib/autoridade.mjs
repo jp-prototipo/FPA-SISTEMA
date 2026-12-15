@@ -2,6 +2,10 @@
 // O build junta aqui o que vem das fontes oficiais; a nota final (0 a 100) é calculada no navegador,
 // para que seguidores e votos informados pela equipe entrem na hora.
 import { nomeBate } from './analise.mjs';
+import fs from 'node:fs/promises';
+import path from 'node:path';
+import { Unzip, UnzipInflate } from 'fflate';
+
 
 export const norm = s => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim();
 const RX_APROV = /norma juridica|transformad[ao] em (lei|norma)|aguardando sancao|sancionad|promulgad|remetid[ao] (ao|a) (senado|camara|sancao)|enviad[ao] (ao|a) (senado|camara|sancao)|aprovad/;
@@ -82,28 +86,79 @@ export function forcaDeVoto(V, ids) {
   return out;
 }
 
-// votos na eleição: arquivos públicos de resultado do TSE (um por UF)
-const UFS = 'AC AL AP AM BA CE DF ES GO MA MT MS MG PA PB PR PE PI RJ RN RS RO RR SC SP SE TO'.split(' ');
-export async function votosEleicao({ eleicoes = [], cargo, atuais, log = () => {} }) {
+// votos na eleição: arquivo de dados abertos do TSE com a votação de cada candidato por município e zona
+// (cdn.tse.jus.br). É grande, então é lido em fluxo, enquanto baixa, e só os totais por candidato são guardados
+// em public/data/tse-<ano>.json; as atualizações seguintes reaproveitam esse resumo do site publicado.
+
+const UFS_VALIDAS = new Set('AC AL AP AM BA CE DF ES GO MA MT MS MG PA PB PR PE PI RJ RN RS RO RR SC SP SE TO'.split(' '));
+async function baseTSE({ ano, url, cargos = [5, 6], OUT, log }) {
+  const arq = path.join(OUT, `tse-${ano}.json`);
+  try { const j = JSON.parse(await fs.readFile(arq, 'utf8')); if (j?.ufs) return j; } catch {}
+  if (process.env.URL) {
+    try { const r = await fetch(`${process.env.URL}/data/tse-${ano}.json`); if (r.ok) { const j = await r.json(); if (j?.ufs && Object.keys(j.ufs).length) { await fs.mkdir(OUT, { recursive: true }); await fs.writeFile(arq, JSON.stringify(j)); log(`TSE ${ano}: resumo reaproveitado do site publicado`); return j; } } } catch {}
+  }
+  if (!url) return null;
+  log(`TSE ${ano}: baixando ${url}`);
+  const ctrl = new AbortController(), limite = setTimeout(() => ctrl.abort(), 8 * 60e3); // não estoura o tempo do build
+  const r = await fetch(url, { signal: ctrl.signal, headers: { 'user-agent': 'Mozilla/5.0 (RadarFPA; dados abertos)' } });
+  if (!r.ok || !r.body) throw new Error(`HTTP ${r.status}`);
+  const soma = new Map(), total = new Map();
+  let arquivos = 0;
+  await new Promise((resolve, reject) => {
+    const uz = new Unzip(f => {
+      const m = f.name.match(/_([A-Z]{2})\.csv$/i);
+      if (!m || !UFS_VALIDAS.has(m[1].toUpperCase())) return;
+      arquivos++;
+      const dec = new TextDecoder('latin1'); let resto = '', col = null;
+      const linha = l => {
+        if (!l) return;
+        const c = l.split(';').map(x => x.replace(/^"|"$/g, ''));
+        if (!col) { col = Object.fromEntries(c.map((n, i) => [n.trim(), i])); return; }
+        if (c[col.NR_TURNO] !== '1') return;
+        const cargo = Number(c[col.CD_CARGO]); if (!cargos.includes(cargo)) return;
+        const uf = c[col.SG_UF], nr = c[col.NR_CANDIDATO];
+        const v = Number(c[col.QT_VOTOS_NOMINAIS_VALIDOS ?? col.QT_VOTOS_NOMINAIS]) || 0;
+        const k = `${uf}|${cargo}|${nr}`;
+        const o = soma.get(k) || { nm: c[col.NM_URNA_CANDIDATO], nc: c[col.NM_CANDIDATO], cargo, votos: 0, sit: c[col.DS_SIT_TOT_TURNO] || '' };
+        o.votos += v; soma.set(k, o);
+        total.set(`${uf}|${cargo}`, (total.get(`${uf}|${cargo}`) || 0) + v);
+      };
+      f.ondata = (err, dado, fim) => {
+        if (err) return reject(err);
+        const t = resto + dec.decode(dado, { stream: !fim }); const ls = t.split(/\r?\n/); resto = fim ? '' : ls.pop();
+        for (const l of ls) linha(l);
+      };
+      f.start();
+    });
+    uz.register(UnzipInflate);
+    (async () => { for await (const ch of r.body) uz.push(ch); uz.push(new Uint8Array(0), true); resolve(); })().catch(reject);
+  });
+  clearTimeout(limite);
+  const ufs = {};
+  for (const [k, o] of soma) { const [uf, cargo] = k.split('|'); (ufs[uf] ||= []).push({ ...o, pct: Math.round(10000 * o.votos / (total.get(`${uf}|${cargo}`) || 1)) / 100 }); }
+  const j = { ano, ufs, em: new Date().toISOString() };
+  await fs.mkdir(OUT, { recursive: true }); await fs.writeFile(arq, JSON.stringify(j));
+  log(`TSE ${ano}: ${arquivos} arquivos lidos, ${soma.size} candidatos`);
+  return j;
+}
+
+export async function votosEleicao({ eleicoes = [], cargo, atuais, OUT = 'public/data', log = () => {} }) {
   const out = new Map(); out.status = { ufs: 0, falhas: [], encontrados: 0, em: new Date().toISOString() };
   for (const el of eleicoes) {
-    const c = el[cargo]; if (!c || !el.url) continue;
-    let ok = 0;
-    for (const uf of UFS) {
-      const daUF = [...atuais.values()].filter(a => a.uf === uf && !out.has(a.id)); if (!daUF.length) continue;
-      const url = el.url.replaceAll('{uf}', uf.toLowerCase()).replaceAll('{cargo}', c);
-      let j = null;
-      try { const ctrl = new AbortController(); const t = setTimeout(() => ctrl.abort(), 60000); const r = await fetch(url, { signal: ctrl.signal, headers: { accept: 'application/json', 'user-agent': 'Mozilla/5.0 (RadarFPA; dados abertos)' } }); clearTimeout(t); if (r.ok) j = await r.json(); else out.status.falhas.push(`${uf}: HTTP ${r.status}`); } catch (e) { out.status.falhas.push(`${uf}: ${e.message}`); }
-      const cands = (j?.cand || []).map(x => ({ nome: x.nm || x.nmu || '', votos: Number(String(x.vap ?? '0').replace(/\D/g, '')) || 0, pct: parseFloat(String(x.pvap ?? '').replace(',', '.')) || null, eleito: /^s/i.test(String(x.e || '')) }));
-      if (!cands.length) continue; ok++;
-      for (const a of daUF) {
-        const hits = cands.filter(x => x.nome && (nomeBate(a.nome, x.nome) || nomeBate(x.nome, a.nome) || norm(x.nome) === norm(a.nome))).sort((p, q) => q.votos - p.votos);
-        if (hits[0]) out.set(a.id, { votos: hits[0].votos, pct: hits[0].pct, eleito: hits[0].eleito, ano: el.ano });
-      }
+    const cod = Number(el[cargo]); if (!cod) continue;
+    let base = null;
+    try { base = await baseTSE({ ano: el.ano, url: el.zip, OUT, log }); } catch (e) { out.status.falhas.push(`${el.ano}: ${e.message}`); }
+    if (!base) continue;
+    out.status.ufs = Math.max(out.status.ufs, Object.keys(base.ufs).length);
+    for (const a of atuais.values()) {
+      if (out.has(a.id)) continue;
+      const cands = (base.ufs[a.uf] || []).filter(x => x.cargo === cod);
+      const hits = cands.filter(x => (x.nm && (nomeBate(a.nome, x.nm) || nomeBate(x.nm, a.nome) || norm(x.nm) === norm(a.nome))) || (x.nc && nomeBate(a.nome, x.nc))).sort((p, q) => q.votos - p.votos);
+      if (hits[0]) out.set(a.id, { votos: hits[0].votos, pct: hits[0].pct, eleito: /eleito/i.test(hits[0].sit) && !/nao eleito|não eleito/i.test(hits[0].sit), ano: el.ano });
     }
-    out.status.ufs += ok; out.status.encontrados = out.size; out.status.falhas = out.status.falhas.slice(0, 8);
-    log(`votos na eleição de ${el.ano}: ${ok} UFs lidas, ${out.size} parlamentares encontrados${out.status.falhas.length ? ' (falhas: ' + out.status.falhas.slice(0, 3).join('; ') + ')' : ''}`);
   }
+  out.status.encontrados = out.size;
+  log(`votos na eleição: ${out.size} parlamentares encontrados${out.status.falhas.length ? ' (falhas: ' + out.status.falhas.join('; ') + ')' : ''}`);
   return out;
 }
 export function finalizar(aut) {

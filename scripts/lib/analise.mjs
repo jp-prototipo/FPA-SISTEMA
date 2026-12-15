@@ -88,7 +88,7 @@ export async function analisar({ casa, prefixo, V, atuais, fpa, comissoes, cfg, 
   const taxo = Object.entries(cfg.taxonomia).map(([t, ks]) => [t, ks.map(norm)]);
   const minFPA = casa === 'senado' ? 5 : cfg.votosMinimosFPA;
   // núcleo da FPA: lideranças cujo voto majoritário define a orientação histórica
-  const nomesNucleo = cfg.nucleoFPA?.[casa] || [], minNucleo = cfg.nucleoFPA?.minimoVotos?.[casa] ?? 2;
+  const nomesNucleo = cfg.nucleoFPA?.[casa] || [], minNucleo = cfg.nucleoFPA?.minimoVotos?.[casa] ?? 2, desdeNucleo = cfg.nucleoFPA?.todasDesde || '9999';
   const nomesVistos = new Map(); for (const v of V) for (const x of v.lista) if (x.nome && !nomesVistos.has(x.dep)) nomesVistos.set(x.dep, x.nome);
   for (const [id, a] of atuais) if (a.nome && !nomesVistos.has(id)) nomesVistos.set(id, a.nome);
   const nucleo = nomesNucleo.map(n => { const hits = [...nomesVistos].filter(([, nome]) => nomeBate(n, nome)); return { procurado: n, ids: hits.map(([id]) => id), nomes: hits.map(([, nome]) => nome) }; });
@@ -110,7 +110,7 @@ export async function analisar({ casa, prefixo, V, atuais, fpa, comissoes, cfg, 
     v.peso = cfg.pesos[v.tipo] ?? 1;
     v.o = { GOV: 0, OPOS: 0, MAI: 0, MIN: 0, FPA: 0 };
     for (const [k, c] of Object.entries(v.orient)) { const f = fonteDe(k); if (f) v.o[f] = num(c); }
-    // posição FPA (só votações do agro)
+    // posição FPA: manual, painel, núcleo (agro sempre; demais votações do Plenário desde nucleoFPA.todasDesde), inferida
     let s = 0, n = 0; for (const x of v.lista) { if (!fpa.has(x.dep)) continue; const c = asNS(x.c); if (c === 'S') s++; else if (c === 'N') n++; }
     v.fpaSim = s; v.fpaNao = n; v.pos = null;
     let ns = 0, nn = 0; for (const x of v.lista) { if (!idsNucleo.has(x.dep)) continue; const c = asNS(x.c); if (c === 'S') ns++; else if (c === 'N') nn++; }
@@ -119,8 +119,8 @@ export async function analisar({ casa, prefixo, V, atuais, fpa, comissoes, cfg, 
     const porProp = v.posProp !== undefined && (v.tipo === 'merito' || /urgencia/.test(v.texto));
     if (v.posManual !== undefined) { v.pos = v.posManual; v.posFonte = v.posManualFonte || 'manual'; }
     else if (porProp) { v.pos = v.posProp; v.posFonte = 'painel FPA'; }
-    else if (v.agro && v.nucleoPos) { v.pos = v.nucleoPos; v.posFonte = 'núcleo FPA'; }
-    else if (!v.agro) v.posFonte = 'fora do agro';
+    else if (v.nucleoPos && (v.agro || ((!v.orgao || v.orgao === 'PLEN') && v.data >= desdeNucleo))) { v.pos = v.nucleoPos; v.posFonte = 'núcleo FPA'; }
+    else if (!v.agro) v.posFonte = (!v.orgao || v.orgao === 'PLEN') && v.data >= desdeNucleo ? (v.nucleoSim + v.nucleoNao ? 'núcleo dividido' : 'núcleo não votou') : 'fora do agro';
     else if (s + n >= minFPA && Math.max(s, n) / (s + n) >= cfg.consensoMinimoFPA) { v.pos = s >= n ? 'S' : 'N'; v.posFonte = 'inferida'; }
     else if (v.posExterna && v.tipo === 'merito') { v.pos = v.posExterna; v.posFonte = 'Câmara'; }
     else v.posFonte = s + n ? 'dividida' : 'sem dados';
@@ -132,7 +132,7 @@ export async function analisar({ casa, prefixo, V, atuais, fpa, comissoes, cfg, 
   }
   V.sort((a, b) => a.data.localeCompare(b.data));
   const agro = V.filter(v => v.agro);
-  log(V.length, 'votações nominais,', agro.length, 'do agro,', agro.filter(v => v.pos).length, 'com posição FPA');
+  log(V.length, 'votações nominais,', agro.length, 'do agro,', agro.filter(v => v.pos).length, 'com posição FPA no agro,', V.filter(v => v.pos).length, 'com posição FPA no total');
 
   // 2. linhas de treino por parlamentar
   const linhas = new Map(), info = new Map();
@@ -240,6 +240,9 @@ export async function analisar({ casa, prefixo, V, atuais, fpa, comissoes, cfg, 
     if (v.o.GOV) { s.gaN++; if ((v.o.GOV > 0) === (c === 'S')) s.ga++; }
     const op = asNS(oriPartido(v.orient, x.partido)); if (op) { s.faN++; if (c === op) s.fa++; }
   }
+  // alinhamento com a FPA em todas as votações com posição (agro e demais temas)
+  const AG = new Map();
+  for (const v of V) if (v.pos) for (const x of v.lista) { const c = asNS(x.c); if (!c) continue; const a = AG.get(x.dep) || [0, 0]; a[1] += v.peso; if (c === v.pos) a[0] += v.peso; AG.set(x.dep, a); }
   const agroIdx = new Map(agro.map((v, i) => [v.id, i]));
   for (const [id, s] of S) for (const v of agro) if ((!v.orgao || v.orgao === 'PLEN') && v.data >= s.primeiro && v.data <= s.ultimo) { s.presN++; if (v.lista.some(x => x.dep === id && x.c)) s.pres++; }
   const contra = new Map();
@@ -263,7 +266,7 @@ export async function analisar({ casa, prefixo, V, atuais, fpa, comissoes, cfg, 
       id, nome: a?.nome || I?.nome || String(id), partido: a?.partido || I?.partido || null, uf: a?.uf || I?.uf || null,
       foto: a?.foto || fotoPadrao(id), exercicio: !!a, fpa: fpa.get(id) || null,
       n: Math.round(s.alN), alinh: pct(s.al, s.alN), gov: fontes.GOV?.[0] ?? null, govAgro: pct(s.ga, s.gaN), fid: fontes.PART?.[0] ?? null, fidAgro: pct(s.fa, s.faN),
-      pres: pct(s.pres, s.presN), presGeral: presG, nVotos: I?.votos ?? 0, nPlen: I?.votosPlen ?? 0, nGov: fontes.GOV?.[1] ?? 0, nPart: fontes.PART?.[1] ?? 0, temas: s.temas, negociavel: negoc.has(id),
+      pres: pct(s.pres, s.presN), presGeral: presG, alinhGeral: AG.get(id)?.[1] >= 5 ? Math.round(100 * AG.get(id)[0] / AG.get(id)[1]) : null, alinhGeralN: AG.get(id)?.[1] ? Math.round(AG.get(id)[1]) : 0, nVotos: I?.votos ?? 0, nPlen: I?.votosPlen ?? 0, nGov: fontes.GOV?.[1] ?? 0, nPart: fontes.PART?.[1] ?? 0, temas: s.temas, negociavel: negoc.has(id),
       fontes, fontesCat, w: (F.wI.get(id) || F.wP.get(a?.partido) || F.wG).map(r2),
       off: Object.fromEntries(Object.entries(off).filter(([, z]) => Math.abs(z) >= 0.05).map(([c, z]) => [c, r2(z)])),
       autoria: autorias.get(id) || null,
@@ -323,7 +326,7 @@ export async function analisar({ casa, prefixo, V, atuais, fpa, comissoes, cfg, 
   await w('meta.json', {
     casa, geradoEm: new Date().toISOString(), ...metaExtra, autoridade: cfg.autoridade ? { pesos: cfg.autoridade.pesos, diasParada: cfg.autoridade.diasParada, anoInicial: cfg.autoridade.anoInicial, cargos: cfg.autoridade.cargos, comissoes: cfg.autoridade.comissoes, combinacaoCargos: cfg.autoridade.combinacaoCargos } : null,
     nucleo: nucleo.map(x => ({ procurado: x.procurado, nomes: x.nomes, ids: x.ids })),
-    totais: { votacoes: V.length, nominais: V.length, agro: agro.length, comPosicao: agro.filter(v => v.pos).length, deputados: atuais.size },
+    totais: { votacoes: V.length, nominais: V.length, agro: agro.length, comPosicao: agro.filter(v => v.pos).length, comPosicaoTodas: V.filter(v => v.pos).length, nucleoDesde: desdeNucleo, deputados: atuais.size },
     taxonomia: Object.keys(cfg.taxonomia), categorias: catsRadar.filter(c => c !== 'Todas' && contagemCats[c]), contagemCats,
     lexico: { categorias: Object.fromEntries(Object.entries(cfg.categorias).map(([k, c]) => [k, k === 'Agro e abastecimento' ? [...new Set([...(c.palavras || []), ...cfg.palavrasChaveAgro])] : (c.palavras || [])])), agro: cfg.taxonomia },
     modelo: { variaveis: ['Intercepto', ...FONTES.map(k => FONTE_NOME[k])], qualidade, geral: F.wG.map(r2), oriGeral: oriModelo._geral }

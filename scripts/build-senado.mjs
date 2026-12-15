@@ -234,7 +234,7 @@ if (!FIXTURES) {
   }
   const mesa = await get('/composicao/mesaSF.json');
   for (const x of achar(mesa, o => o.CodigoParlamentar && (o.DescricaoCargo || o.Cargo))) { const A = AUT.get(Number(x.CodigoParlamentar)); if (A) addCargo(A, { titulo: x.DescricaoCargo || x.Cargo, orgao: 'Mesa do Senado', sigla: 'MESA' }); }
-  eleicaoStatus = null; const eleicao = await votosEleicao({ eleicoes: CA.eleicoes, cargo: 'cargoSenado', atuais, log });
+  eleicaoStatus = null; const eleicao = await votosEleicao({ eleicoes: CA.eleicoes, cargo: 'cargoSenado', atuais, OUT, log });
   for (const [id, e] of eleicao) AUT.get(id).eleicao = e;
   eleicaoStatus = eleicao.status;
 } else {

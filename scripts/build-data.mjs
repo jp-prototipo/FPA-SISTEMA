@@ -312,7 +312,7 @@ if (!FIXTURES) {
     const id = Number(g(x, 'parlamentar.id') || String(g(x, 'parlamentar.uri') || '').split('/').pop()), A = AUT.get(id); if (!A) continue;
     addCargo(A, { titulo: g(x, 'titulo') || 'Líder', orgao: g(x, 'bancada.nome') || 'Liderança', sigla: g(x, 'bancada.nome'), inicio: g(x, 'dataInicio'), fim: g(x, 'dataFim') });
   }
-  eleicaoStatus = null; const eleicao = await votosEleicao({ eleicoes: CA.eleicoes, cargo: 'cargoCamara', atuais: deputadosAtuais, log });
+  eleicaoStatus = null; const eleicao = await votosEleicao({ eleicoes: CA.eleicoes, cargo: 'cargoCamara', atuais: deputadosAtuais, OUT, log });
   for (const [id, e] of eleicao) AUT.get(id).eleicao = e;
   eleicaoStatus = eleicao.status;
 } else {
