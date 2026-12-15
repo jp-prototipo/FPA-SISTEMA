@@ -78,9 +78,9 @@ const dIso = d => d.toISOString().slice(0, 10);
 const evs = [0, 1, 2].map(k => ({ id: 77000 + k, dataHoraInicio: dIso(new Date(Date.now() + (k * 2 + 1) * 864e5)) + 'T' + ['14:00', '10:00', '13:55'][k], descricaoTipo: ['Sessão Deliberativa Extraordinária', 'Sessão Deliberativa', 'Sessão Deliberativa'][k], descricao: 'Sessão do Plenário', situacao: 'Convocada' }));
 await put(`${API}/eventos?idOrgao=180&dataInicio=${dIso(hojeF)}&dataFim=${dIso(fimF)}&itens=100&ordem=ASC&ordenarPor=dataHoraInicio`, evs);
 for (const e of evs) {
-  const itens = Array.from({ length: 4 }, (_, i) => { const x = listaAgro[(e.id % 10) * 4 + i]; return { ordem: i + 1, regime: pick(['Urgência (Art. 155, RICD)', 'Prioridade']), topico: 'Matéria sobre a mesa', proposicao_: x, relator: { nome: `${pick(nomes)} ${pick(sobren)}`, siglaPartido: pick(['PG', 'PC', 'PA']), siglaUf: pick(ufs) }, situacaoItem: 'Não apreciado' }; });
+  const itens = Array.from({ length: 4 }, (_, i) => { const x = listaAgro[(e.id % 10) * 4 + i]; return { ordem: i + 1, regime: pick(['Urgência (Art. 155, RICD)', 'Prioridade']), topico: 'Matéria sobre a mesa', ...(i === 0 ? { proposicao_: { id: x.id + 500000, siglaTipo: 'PAR', numero: 1, ano: 0, ementa: `Parecer da Comissão (CCJC) ao ${x.siglaTipo} ${x.numero}/${x.ano}` }, proposicaoRelacionada_: x } : { proposicao_: x }), relator: { nome: `${pick(nomes)} ${pick(sobren)}`, siglaPartido: pick(['PG', 'PC', 'PA']), siglaUf: pick(ufs) }, situacaoItem: 'Não apreciado' }; });
   await put(`${API}/eventos/${e.id}/pauta`, itens);
-  for (const it of itens) await put(`${API}/proposicoes/${it.proposicao_.id}/relacionadas`, rnd() < .6 ? [{ id: it.proposicao_.id + 900000, siglaTipo: 'DTQ', numero: 1, ano: 2026, ementa: 'Destaque de bancada para votação em separado do art. 3º' }] : []);
+  for (const it of itens) await put(`${API}/proposicoes/${(it.proposicaoRelacionada_ || it.proposicao_).id}/relacionadas`, rnd() < .6 ? [{ id: (it.proposicaoRelacionada_ || it.proposicao_).id + 900000, siglaTipo: 'DTQ', numero: 1, ano: 2026, ementa: 'Destaque de bancada para votação em separado do art. 3º' }] : []);
 }
 
 { // autoria fictícia

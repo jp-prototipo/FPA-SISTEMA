@@ -21,21 +21,21 @@ export function hemiciclo(assentos, rotulo = '') {
     const c = `<circle cx="${x}" cy="${y}" r="${raio.toFixed(1)}" fill="${s.cor}" stroke="${s.borda || s.cor}" stroke-width="1.2" data-tip="${esc(s.titulo)}"></circle>`;
     return s.href ? `<a href="${esc(s.href)}" aria-label="${esc(s.titulo)}">${c}</a>` : c;
   }).join('');
-  return `<svg viewBox="0 0 660 345" role="img" aria-label="${esc(rotulo || 'Hemiciclo')}" style="width:100%;height:auto">${circ}${rotulo === false ? '' : `<text x="330" y="305" text-anchor="middle" font-size="15" fill="#4E5B53" font-family="IBM Plex Sans,sans-serif">${n} cadeiras</text>`}</svg>`;
+  return `<svg viewBox="0 0 660 345" role="img" aria-label="${esc(rotulo || 'Hemiciclo')}" style="width:100%;height:auto">${circ}${rotulo === false ? '' : `<text x="330" y="305" text-anchor="middle" font-size="15" fill="#525252" font-family="IBM Plex Sans,sans-serif">${n} cadeiras</text>`}</svg>`;
 }
 
 // pontos: [{x 0-100, y 0-100, r, rotulo, cor, titulo}]
 export function dispersao(pontos, { eixoX, eixoY, quadrantes = [] } = {}) {
   const X = v => 60 + v / 100 * 560, Y = v => 330 - v / 100 * 310;
-  const q = quadrantes.map(([t, x, y, a]) => `<text x="${x}" y="${y}" font-size="12" fill="#55635B" text-anchor="${a}">${esc(t)}</text>`).join('');
-  const pts = pontos.map(p => `<g data-tip="${esc(p.titulo)}"><circle cx="${X(p.x).toFixed(1)}" cy="${Y(p.y).toFixed(1)}" r="${p.r.toFixed(1)}" fill="${p.cor}" fill-opacity=".18" stroke="${p.cor}" stroke-width="1.5"/><text x="${X(p.x).toFixed(1)}" y="${(Y(p.y) + 4.5).toFixed(1)}" font-size="13" font-weight="600" fill="#13201A" text-anchor="middle">${esc(p.rotulo)}</text></g>`).join('');
+  const q = quadrantes.map(([t, x, y, a]) => `<text x="${x}" y="${y}" font-size="12" fill="#525252" text-anchor="${a}">${esc(t)}</text>`).join('');
+  const pts = pontos.map(p => `<g data-tip="${esc(p.titulo)}"><circle cx="${X(p.x).toFixed(1)}" cy="${Y(p.y).toFixed(1)}" r="${p.r.toFixed(1)}" fill="${p.cor}" fill-opacity=".18" stroke="${p.cor}" stroke-width="1.5"/><text x="${X(p.x).toFixed(1)}" y="${(Y(p.y) + 4.5).toFixed(1)}" font-size="13" font-weight="600" fill="#171717" text-anchor="middle">${esc(p.rotulo)}</text></g>`).join('');
   return `<svg viewBox="0 0 640 380" role="img" aria-label="${esc(eixoX + ' por ' + eixoY)}" style="width:100%;height:auto;font-family:Inter,sans-serif">
-<rect x="60" y="20" width="560" height="310" fill="none" stroke="#E1E5DE"/>
-<line x1="340" y1="20" x2="340" y2="330" stroke="#E1E5DE" stroke-dasharray="4 4"/><line x1="60" y1="175" x2="620" y2="175" stroke="#E1E5DE" stroke-dasharray="4 4"/>
+<rect x="60" y="20" width="560" height="310" fill="none" stroke="#e5e5e5"/>
+<line x1="340" y1="20" x2="340" y2="330" stroke="#e5e5e5" stroke-dasharray="4 4"/><line x1="60" y1="175" x2="620" y2="175" stroke="#e5e5e5" stroke-dasharray="4 4"/>
 ${q}${pts}
-<text x="340" y="362" font-size="12" fill="#55635B" text-anchor="middle">${esc(eixoX)} →</text>
-<text x="22" y="175" font-size="12" fill="#55635B" text-anchor="middle" transform="rotate(-90 22 175)">${esc(eixoY)} →</text>
-<text x="60" y="346" font-size="11" fill="#55635B">0</text><text x="620" y="346" font-size="11" fill="#55635B" text-anchor="end">100</text></svg>`;
+<text x="340" y="362" font-size="12" fill="#525252" text-anchor="middle">${esc(eixoX)} →</text>
+<text x="22" y="175" font-size="12" fill="#525252" text-anchor="middle" transform="rotate(-90 22 175)">${esc(eixoY)} →</text>
+<text x="60" y="346" font-size="11" fill="#525252">0</text><text x="620" y="346" font-size="11" fill="#525252" text-anchor="end">100</text></svg>`;
 }
 
 // ---------- nuvem de palavras ----------
@@ -92,7 +92,7 @@ export function nuvem(termos, selecionado) {
   return embaralhado.map(([t, c, tema, bruto]) => {
     const f = max === min ? 1 : (Math.sqrt(c) - Math.sqrt(min)) / (Math.sqrt(max) - Math.sqrt(min));
     const sel = t === selecionado;
-    const cor = sel ? '#B7791F' : tema ? 'var(--mata)' : '#6E7A72';
+    const cor = sel ? 'var(--acento-d)' : tema ? 'var(--mata)' : '#737373';
     return `<button type="button" data-termo="${esc(t)}" data-tip="${esc(t)}: ${bruto} ${bruto === 1 ? 'menção' : 'menções'}${tema ? ' · ' + esc(tema) : ''}" style="font-size:${(13 + f * 30).toFixed(0)}px;font-weight:${tema || f > .45 ? 700 : 500};color:${cor};${sel ? 'text-decoration:underline' : ''}">${esc(t)}</button>`;
   }).join('');
 }
@@ -128,11 +128,11 @@ export function dispersaoPartidos(pontos, { eixoX, eixoY, refX = 50, refY = 50 }
   const passo = v => (v[1] - v[0] > 50 ? 20 : 10);
   const gx = [], gy = []; for (let v = x0; v <= x1; v += passo([x0, x1])) gx.push(v); for (let v = y0; v <= y1; v += passo([y0, y1])) gy.push(v);
   return `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(eixoX)} por ${esc(eixoY)}" style="width:100%;height:auto;font-family:IBM Plex Sans,sans-serif">
-${gx.map(v => `<line x1="${X(v)}" x2="${X(v)}" y1="${T}" y2="${H - B}" stroke="var(--linha2)"/><text x="${X(v)}" y="${H - B + 18}" font-size="12" fill="#6E7A72" text-anchor="middle">${v}</text>`).join('')}
-${gy.map(v => `<line x1="${L}" x2="${W - R}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--linha2)"/><text x="${L - 8}" y="${Y(v) + 4}" font-size="12" fill="#6E7A72" text-anchor="end">${v}</text>`).join('')}
-${refX > x0 && refX < x1 ? `<line x1="${X(refX)}" x2="${X(refX)}" y1="${T}" y2="${H - B}" stroke="#9AA39C" stroke-dasharray="4 4"/>` : ''}${refY > y0 && refY < y1 ? `<line x1="${L}" x2="${W - R}" y1="${Y(refY)}" y2="${Y(refY)}" stroke="#9AA39C" stroke-dasharray="4 4"/>` : ''}
-<text x="${(L + W - R) / 2}" y="${H - 10}" font-size="12.5" fill="#4E5B53" text-anchor="middle">${esc(eixoX)}</text>
-<text x="16" y="${(T + H - B) / 2}" font-size="12.5" fill="#4E5B53" text-anchor="middle" transform="rotate(-90 16 ${(T + H - B) / 2})">${esc(eixoY)}</text>
-${pts.map(p => `<a href="${esc(p.href || '#')}" data-tip="${esc(p.titulo)}">${p.lab.d > 0 ? `<line x1="${p.cx}" y1="${p.cy}" x2="${p.lab.x + p.lab.w / 2}" y2="${p.lab.y + p.lab.h / 2}" stroke="#9AA39C" stroke-width="1"/>` : ''}<circle cx="${p.cx.toFixed(1)}" cy="${p.cy.toFixed(1)}" r="${p.r.toFixed(1)}" fill="${p.cor}" fill-opacity=".22" stroke="${p.cor}" stroke-width="1.8"/><circle cx="${p.cx.toFixed(1)}" cy="${p.cy.toFixed(1)}" r="2" fill="${p.cor}"/><text x="${(p.lab.x + p.lab.w / 2).toFixed(1)}" y="${(p.lab.y + 12).toFixed(1)}" font-size="12.5" font-weight="700" fill="#17261F" text-anchor="middle" paint-order="stroke" stroke="#FBFBF7" stroke-width="3">${esc(p.rotulo)}</text></a>`).join('')}
+${gx.map(v => `<line x1="${X(v)}" x2="${X(v)}" y1="${T}" y2="${H - B}" stroke="var(--linha2)"/><text x="${X(v)}" y="${H - B + 18}" font-size="12" fill="#737373" text-anchor="middle">${v}</text>`).join('')}
+${gy.map(v => `<line x1="${L}" x2="${W - R}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--linha2)"/><text x="${L - 8}" y="${Y(v) + 4}" font-size="12" fill="#737373" text-anchor="end">${v}</text>`).join('')}
+${refX > x0 && refX < x1 ? `<line x1="${X(refX)}" x2="${X(refX)}" y1="${T}" y2="${H - B}" stroke="#a3a3a3" stroke-dasharray="4 4"/>` : ''}${refY > y0 && refY < y1 ? `<line x1="${L}" x2="${W - R}" y1="${Y(refY)}" y2="${Y(refY)}" stroke="#a3a3a3" stroke-dasharray="4 4"/>` : ''}
+<text x="${(L + W - R) / 2}" y="${H - 10}" font-size="12.5" fill="#525252" text-anchor="middle">${esc(eixoX)}</text>
+<text x="16" y="${(T + H - B) / 2}" font-size="12.5" fill="#525252" text-anchor="middle" transform="rotate(-90 16 ${(T + H - B) / 2})">${esc(eixoY)}</text>
+${pts.map(p => `<a href="${esc(p.href || '#')}" data-tip="${esc(p.titulo)}">${p.lab.d > 0 ? `<line x1="${p.cx}" y1="${p.cy}" x2="${p.lab.x + p.lab.w / 2}" y2="${p.lab.y + p.lab.h / 2}" stroke="#a3a3a3" stroke-width="1"/>` : ''}<circle cx="${p.cx.toFixed(1)}" cy="${p.cy.toFixed(1)}" r="${p.r.toFixed(1)}" fill="${p.cor}" fill-opacity=".22" stroke="${p.cor}" stroke-width="1.8"/><circle cx="${p.cx.toFixed(1)}" cy="${p.cy.toFixed(1)}" r="2" fill="${p.cor}"/><text x="${(p.lab.x + p.lab.w / 2).toFixed(1)}" y="${(p.lab.y + 12).toFixed(1)}" font-size="12.5" font-weight="700" fill="#171717" text-anchor="middle" paint-order="stroke" stroke="#ffffff" stroke-width="3">${esc(p.rotulo)}</text></a>`).join('')}
 </svg>`;
 }

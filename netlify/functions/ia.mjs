@@ -33,7 +33,10 @@ Responda APENAS com um objeto JSON, sem texto antes ou depois, neste formato:
 
 // remove espaços, quebras de linha e aspas que às vezes vêm junto ao colar a chave no Netlify
 const limpa = v => String(v || '').trim().replace(/^["'\s]+|["'\s]+$/g, '');
-const chaveAPI = () => limpa(process.env.ANTHROPIC_API_KEY), chaveGroq = () => limpa(process.env.GROQ_API_KEY);
+// a chave é reconhecida pelo começo (gsk_ = Groq, sk-ant- = Anthropic), seja qual for a variável em que foi colada
+const chaves = () => [process.env.GROQ_API_KEY, process.env.ANTHROPIC_API_KEY, process.env.IA_API_KEY].map(limpa).filter(Boolean);
+const chaveGroq = () => chaves().find(k => k.startsWith('gsk_')) || '';
+const chaveAPI = () => chaves().find(k => k.startsWith('sk-ant-')) || limpa(process.env.ANTHROPIC_API_KEY);
 // modelos gratuitos do Groq, em ordem de preferência (o primeiro que existir é usado)
 const MODELOS_GROQ = ['openai/gpt-oss-120b', 'llama-3.3-70b-versatile', 'openai/gpt-oss-20b'];
 async function viaGroq(sistema, pedido) {
@@ -66,7 +69,7 @@ export default async (req) => {
   if (req.method !== 'POST') return json({ erro: 'Use POST.' }, 405);
   const usarGroq = !!chaveGroq();
   if (!usarGroq && !chaveAPI()) return json({ erro: 'A leitura por IA ainda não foi ligada: cadastre a variável GROQ_API_KEY (gratuita, em console.groq.com) no Netlify e faça um novo deploy.' }, 503);
-  if (!usarGroq && !chaveAPI().startsWith('sk-ant-')) return json({ erro: 'A variável ANTHROPIC_API_KEY no Netlify não é uma chave válida. Para usar a IA gratuita, crie uma chave em console.groq.com e cadastre como GROQ_API_KEY no Netlify.' }, 503);
+  if (!usarGroq && !chaveAPI().startsWith('sk-ant-')) return json({ erro: `A chave cadastrada no Netlify não é reconhecida (começa com "${chaveAPI().slice(0, 4)}…"). A chave gratuita do Groq começa com gsk_ e a da Anthropic com sk-ant-. Crie a chave em console.groq.com → API Keys, cadastre no Netlify como GROQ_API_KEY e faça um novo deploy.` }, 503);
   if (!(await autenticar(req))) return json({ erro: 'Entre com seu usuário para usar a leitura por IA.' }, 401);
   let b; try { b = await req.json(); } catch { return json({ erro: 'Pedido inválido.' }, 400); }
   const texto = String(b.texto || '').slice(0, 12000).trim();

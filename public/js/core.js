@@ -12,7 +12,7 @@ export function chipAlinh(v) {
   const c = v >= 65 ? 'g' : v <= 35 ? 'rd' : 'n';
   return `<span class="chip ${c}">${v}</span>`;
 }
-export const corProb = p => (p >= 0.65 ? '#1E7A46' : p <= 0.35 ? '#B42318' : '#B8C2BC');
+export const corProb = p => (p >= 0.65 ? '#15803d' : p <= 0.35 ? '#b91c1c' : '#d4d4d4');
 
 // ---------- dados ----------
 const cache = {};

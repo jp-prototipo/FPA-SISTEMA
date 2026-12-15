@@ -192,11 +192,15 @@ const eventos = (await pool(orgaosPauta, 3, async o => (await apiAll(`/eventos?i
 const pauta = (await pool(eventos, 4, async e => {
   const itens = (await getJson(`${API}/eventos/${e.id}/pauta`, { optional: true }))?.dados || [];
   const out = await pool(itens, 3, async it => {
-    const p = it.proposicao_ || it.proposicaoRelacionada_ || {};
+    // a pauta às vezes traz o parecer/requerimento (PAR, REQ...) como item e o projeto de verdade em proposicaoRelacionada_:
+    // o projeto vira o destaque e o documento acessório aparece como detalhe
+    const pi = it.proposicao_ || {}, pr = it.proposicaoRelacionada_ || {};
+    const p = pr.id && pi.id !== pr.id ? pr : (pi.id ? pi : pr);
     if (!p.id) return null;
+    const acessorio = p === pr && pi.id ? { rotulo: `${pi.siglaTipo} ${pi.numero}/${pi.ano}`, ementa: pi.ementa || '' } : null;
     const rel = (await getJson(`${API}/proposicoes/${p.id}/relacionadas`, { optional: true }))?.dados || [];
     return {
-      chave: String(p.id), rotulo: `${p.siglaTipo} ${p.numero}/${p.ano}`, ementa: p.ementa || '', regime: it.regime || null, topico: it.topico || null,
+      chave: String(p.id), rotulo: `${p.siglaTipo} ${p.numero}/${p.ano}`, ementa: p.ementa || '', acessorio, regime: it.regime || null, topico: it.topico || null,
       relator: it.relator ? `${it.relator.nome} (${it.relator.siglaPartido}-${it.relator.siglaUf})` : null, situacao: it.situacaoItem || null,
       destaques: rel.filter(r => ['DTQ', 'EMP', 'EMA', 'SBE'].includes(r.siglaTipo)).map(r => ({ id: String(r.id), rotulo: `${r.siglaTipo} ${r.numero}/${r.ano}`, ementa: r.ementa || '' }))
     };

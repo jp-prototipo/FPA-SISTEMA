@@ -35,7 +35,7 @@ function tabela(el, { colunas, linhas, ordem = null, desc = true, clique = null,
 
 const linkDep = d => `<div class="pessoa">${foto(d, 36)}<div><a href="#/deputado/${d.id}" style="font-weight:600;text-decoration:none">${esc(d.nome)}</a><div class="muted" style="font-size:12px">${esc(d.partido || '–')} · ${esc(d.uf || '–')}${d.fpa ? ' · FPA' : ''}</div></div></div>`;
 // cor de mapa de calor: verde acima de 50, vermelho abaixo
-const calor = v => { if (v == null) return 'background:#F4F5F1;color:#8A968F'; const t = Math.min(1, Math.abs(v - 50) / 50), [r0, g0, b0] = v >= 50 ? [30, 122, 70] : [180, 35, 24]; const mix = (c, w) => Math.round(255 + (c - 255) * w * 0.75); return `background:rgb(${mix(r0, t)},${mix(g0, t)},${mix(b0, t)});color:${t > .62 ? '#fff' : '#13201A'}`; };
+const calor = v => { if (v == null) return 'background:#f5f5f5;color:#737373'; const t = Math.min(1, Math.abs(v - 50) / 50), [r0, g0, b0] = v >= 50 ? [22, 163, 74] : [220, 38, 38]; const mix = (c, w) => Math.round(255 + (c - 255) * w * 0.75); return `background:rgb(${mix(r0, t)},${mix(g0, t)},${mix(b0, t)});color:${t > .62 ? '#fff' : '#171717'}`; };
 const celula = (v, n) => `<td class="h" style="${calor(v)}" title="${n != null ? n + ' votações' : ''}">${v == null ? '–' : v}</td>`;
 const chipPos = v => v.pos ? `<span class="chip ${v.pos === 'S' ? 'g' : 'rd'}">${v.pos === 'S' ? 'Sim' : 'Não'}</span><div class="muted" style="font-size:11px;margin-top:2px">${esc(v.posFonte)}</div>` : `<span class="chip n">${esc(v.posFonte)}</span>`;
 const chipRes = v => v.fpaVenceu == null ? '<span class="chip n">–</span>' : v.fpaVenceu ? '<span class="chip g">Vitória</span>' : '<span class="chip rd">Derrota</span>';
@@ -81,7 +81,7 @@ function vPainel() {
   const meio = ativos.length - firmes - contra, folga = firmes - T.absoluta;
   const membros = ativos.filter(d => d.fpa);
   const ord = [...ativos].sort((a, b) => (a.alinh ?? 50) - (b.alinh ?? 50));
-  const seats = ord.map(d => ({ cor: d.alinh == null ? '#E7E9DE' : d.alinh >= 65 ? '#2F8F5B' : d.alinh <= 35 ? '#A8323E' : '#C9CBBB', borda: d.alinh == null ? '#C9CBBB' : null, titulo: `${d.nome} (${d.partido}-${d.uf}) · alinhamento ${d.alinh ?? 'sem dados'}${d.fpa ? ' · FPA' : ''}`, href: '#/deputado/' + d.id }));
+  const seats = ord.map(d => ({ cor: d.alinh == null ? '#e5e5e5' : d.alinh >= 65 ? '#16a34a' : d.alinh <= 35 ? '#dc2626' : '#e5e5e5', borda: d.alinh == null ? '#e5e5e5' : null, titulo: `${d.nome} (${d.partido}-${d.uf}) · alinhamento ${d.alinh ?? 'sem dados'}${d.fpa ? ' · FPA' : ''}`, href: '#/deputado/' + d.id }));
   const sess = sessoesTodas().slice(0, 8);
   const props = todasProposicoes(), cont = { favoravel: 0, contraria: 0, indiferente: 0 };
   for (const p of props) { const o = posProp(p.id); if (o) cont[o.pos] = (cont[o.pos] || 0) + 1; }
@@ -91,15 +91,15 @@ function vPainel() {
   const partidos = D.partidos.filter(p => p.sigla && p.alinh != null && p.n >= (D.casa === 'senado' ? 1 : 3)).sort((a, b) => b.alinh - a.alinh);
   const porUF = {}; for (const d of ativos) if (d.alinh != null) { const o = porUF[d.uf] ||= [0, 0]; o[0] += d.alinh; o[1]++; }
   const temas = D.meta.taxonomia.map(t => { const vs = V.filter(v => v.temas.includes(t) && v.fpaVenceu != null); return { t, n: vs.length, p: vs.length ? Math.round(100 * vs.filter(v => v.fpaVenceu).length / vs.length) : null }; }).filter(x => x.n >= 2).sort((a, b) => b.p - a.p);
-  const corA = a => (a >= 65 ? '#2F8F5B' : a <= 35 ? '#A8323E' : '#A3A690');
+  const corA = a => (a >= 65 ? '#16a34a' : a <= 35 ? '#dc2626' : '#a3a3a3');
   const W = 640, H = 200, mid = 100, bw = meses.length ? Math.min(22, (W - 40) / meses.length - 4) : 10;
   const MES = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
   const barras = meses.map((m, i) => { const x = 30 + i * ((W - 40) / Math.max(1, meses.length)); const hv = (mid - 16) * m.v / maxM, hd = (mid - 16) * m.d / maxM; const rot = `${MES[+m.mes.slice(5) - 1]}/${m.mes.slice(2, 4)}`;
-    return `<g data-tip="${rot}: ${m.v} vitórias, ${m.d} derrotas"><rect x="${x - 2}" y="6" width="${bw + 4}" height="${H - 30}" fill="transparent"/><rect x="${x}" y="${mid - hv}" width="${bw}" height="${hv}" rx="3" fill="#2F8F5B"/><rect x="${x}" y="${mid + 2}" width="${bw}" height="${hd}" rx="3" fill="#A8323E"/>${i % 3 === 0 ? `<text x="${x + bw / 2}" y="${H - 6}" font-size="11" fill="#6E7A72" text-anchor="middle">${rot}</text>` : ''}</g>`; }).join('');
+    return `<g data-tip="${rot}: ${m.v} vitórias, ${m.d} derrotas"><rect x="${x - 2}" y="6" width="${bw + 4}" height="${H - 30}" fill="transparent"/><rect x="${x}" y="${mid - hv}" width="${bw}" height="${hv}" rx="3" fill="#16a34a"/><rect x="${x}" y="${mid + 2}" width="${bw}" height="${hd}" rx="3" fill="#dc2626"/>${i % 3 === 0 ? `<text x="${x + bw / 2}" y="${H - 6}" font-size="11" fill="#737373" text-anchor="middle">${rot}</text>` : ''}</g>`; }).join('');
   const TILES = { RR: [1, 0], AP: [3, 0], AM: [1, 1], PA: [2, 1], MA: [3, 1], CE: [4, 1], RN: [5, 1], AC: [0, 2], RO: [1, 2], MT: [2, 2], TO: [3, 2], PI: [4, 2], PB: [5, 2], MS: [1, 3], GO: [2, 3], DF: [3, 3], BA: [4, 3], PE: [5, 3], PR: [1, 4], SP: [2, 4], MG: [3, 4], ES: [4, 4], AL: [5, 4], SC: [1, 5], RJ: [3, 5], SE: [5, 5], RS: [1, 6] };
-  const RAMPA = ['#EDF2EA', '#C6DDCB', '#8FC3A1', '#4E9A6D', '#1F6B45'];
+  const RAMPA = ['var(--r0)', 'var(--r1)', 'var(--r2)', 'var(--r3)', 'var(--r4)'];
   const tiles = Object.entries(TILES).map(([uf, [c, r]]) => { const o = porUF[uf], m = o ? Math.round(o[0] / o[1]) : null; const k = m == null ? -1 : Math.min(4, Math.floor(m / 20));
-    return `<a href="#/deputados?uf=${uf}" style="grid-column:${c + 1};grid-row:${r + 1};background:${k < 0 ? '#F3F4EE' : RAMPA[k]};color:${k >= 3 ? '#fff' : '#17261F'}" data-tip="${uf}: alinhamento médio ${m ?? 'sem dados'}${o ? ` · ${o[1]} ${T.pluralMin}` : ''}">${uf}<small>${m ?? '–'}</small></a>`; }).join('');
+    return `<a href="#/deputados?uf=${uf}" style="grid-column:${c + 1};grid-row:${r + 1};background:${k < 0 ? '#f5f5f5' : RAMPA[k]};color:${k >= 3 ? '#fff' : '#171717'}" data-tip="${uf}: alinhamento médio ${m ?? 'sem dados'}${o ? ` · ${o[1]} ${T.pluralMin}` : ''}">${uf}<small>${m ?? '–'}</small></a>`; }).join('');
   $view.innerHTML = `
 <section class="radar">
 <div>
@@ -110,7 +110,7 @@ function vPainel() {
 <div class="fato"><b>${meio}</b><span>${T.pluralMin} no meio do caminho, entre 35 e 65</span></div>
 <div class="fato"><b>${membros.length}</b><span>membros da FPA em exercício${D.meta.fpa ? '' : ' (lista pendente)'}</span></div>
 </div>
-<div class="legend" style="margin-top:18px"><span><i style="background:#2F8F5B"></i>Alinhado (65 ou mais)</span><span><i style="background:#C9CBBB"></i>Entre 35 e 65</span><span><i style="background:#A8323E"></i>Contrário (35 ou menos)</span></div>
+<div class="legend" style="margin-top:18px"><span><i style="background:#16a34a"></i>Alinhado (65 ou mais)</span><span><i style="background:#e5e5e5"></i>Entre 35 e 65</span><span><i style="background:#dc2626"></i>Contrário (35 ou menos)</span></div>
 </div>
 <div>${hemiciclo(seats, `Alinhamento ao agro de cada ${T.singMin}`)}<div class="sub" style="text-align:center;margin:0 auto">Cada ponto é um ${T.singMin}, do menos ao mais alinhado. Clique para abrir o perfil.</div></div>
 </section>
@@ -122,11 +122,11 @@ function vPainel() {
 </section>
 
 <div class="cols">
-<section class="pnl c2"><div class="pnl-h"><div><h2>Vitórias e derrotas por mês</h2><div class="sub">Votações do agro com posição da FPA. Para cima, vitórias; para baixo, derrotas.</div></div><div class="legend"><span><i style="background:#2F8F5B"></i>Vitórias</span><span><i style="background:#A8323E"></i>Derrotas</span></div></div>
-${meses.length ? `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Vitórias e derrotas da FPA por mês" style="width:100%;height:auto;margin-top:10px;font-family:IBM Plex Sans,sans-serif"><line x1="24" x2="${W - 6}" y1="${mid + 1}" y2="${mid + 1}" stroke="#4E5B53"/>${barras}</svg>` : '<div class="empty">Sem votações com resultado conhecido.</div>'}</section>
+<section class="pnl c2"><div class="pnl-h"><div><h2>Vitórias e derrotas por mês</h2><div class="sub">Votações do agro com posição da FPA. Para cima, vitórias; para baixo, derrotas.</div></div><div class="legend"><span><i style="background:#16a34a"></i>Vitórias</span><span><i style="background:#dc2626"></i>Derrotas</span></div></div>
+${meses.length ? `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Vitórias e derrotas da FPA por mês" style="width:100%;height:auto;margin-top:10px;font-family:IBM Plex Sans,sans-serif"><line x1="24" x2="${W - 6}" y1="${mid + 1}" y2="${mid + 1}" stroke="#525252"/>${barras}</svg>` : '<div class="empty">Sem votações com resultado conhecido.</div>'}</section>
 <section class="pnl c1"><div class="pnl-h"><div><h2>Posições da FPA</h2><div class="sub">${props.length} proposições acompanhadas</div></div><a class="btn peq" href="#/proposicoes?f=sem">Definir posições</a></div>
-<div class="resumo-pos" style="margin:18px 0 12px">${[['favoravel', '#2F8F5B'], ['contraria', '#A8323E'], ['indiferente', '#8C8F7A']].map(([k, c]) => cont[k] ? `<span style="flex:${cont[k]};background:${c}" data-tip="${POS.POS_TXT[k]}: ${cont[k]}"></span>` : '').join('')}${semPos ? `<span style="flex:${semPos};background:#E7E9DE" data-tip="Sem posição: ${semPos}"></span>` : ''}</div>
-<div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">${[['Favorável', cont.favoravel, '#2F8F5B', 'favoravel'], ['Contrária', cont.contraria, '#A8323E', 'contraria'], ['Indiferente', cont.indiferente, '#8C8F7A', 'indiferente'], ['Sem posição', semPos, '#C9CBBB', 'sem']].map(([t, n, c, f]) => `<a href="#/proposicoes?f=${f}" style="text-decoration:none;color:var(--tinta);border-left:4px solid ${c};padding:4px 10px"><b class="num" style="font-size:24px">${n}</b><div class="muted" style="font-size:12.5px">${t}</div></a>`).join('')}</div>
+<div class="resumo-pos" style="margin:18px 0 12px">${[['favoravel', '#16a34a'], ['contraria', '#dc2626'], ['indiferente', '#a3a3a3']].map(([k, c]) => cont[k] ? `<span style="flex:${cont[k]};background:${c}" data-tip="${POS.POS_TXT[k]}: ${cont[k]}"></span>` : '').join('')}${semPos ? `<span style="flex:${semPos};background:#e5e5e5" data-tip="Sem posição: ${semPos}"></span>` : ''}</div>
+<div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">${[['Favorável', cont.favoravel, '#16a34a', 'favoravel'], ['Contrária', cont.contraria, '#dc2626', 'contraria'], ['Indiferente', cont.indiferente, '#a3a3a3', 'indiferente'], ['Sem posição', semPos, '#e5e5e5', 'sem']].map(([t, n, c, f]) => `<a href="#/proposicoes?f=${f}" style="text-decoration:none;color:var(--tinta);border-left:4px solid ${c};padding:4px 10px"><b class="num" style="font-size:24px">${n}</b><div class="muted" style="font-size:12.5px">${t}</div></a>`).join('')}</div>
 ${naPautaSem ? `<p class="aviso" style="margin:14px 0 0">${naPautaSem} ${naPautaSem === 1 ? 'proposição na pauta está' : 'proposições na pauta estão'} sem posição.</p>` : ''}</section>
 </div>
 
@@ -135,7 +135,7 @@ ${naPautaSem ? `<p class="aviso" style="margin:14px 0 0">${naPautaSem} ${naPauta
 <div style="margin-top:12px">${partidos.map(p => `<a class="hbar" href="#/deputados?partido=${encodeURIComponent(p.sigla)}" data-tip="${esc(p.sigla)}: ${p.n} ${T.pluralMin}, ${p.fpa} na FPA, governismo ${pctTxt(p.gov)}"><b>${esc(p.sigla)}</b><span class="trilho"><span style="width:${p.alinh}%;background:${corA(p.alinh)}"></span></span><span class="num" style="text-align:right">${p.alinh}</span></a>`).join('')}</div></section>
 <section class="pnl c1"><div class="pnl-h"><div><h2>Mapa por estado</h2><div class="sub">Alinhamento médio da bancada de cada UF. Clique para filtrar.</div></div></div>
 <div style="display:flex;gap:20px;align-items:flex-end;flex-wrap:wrap;margin-top:14px"><div class="tiles">${tiles}</div>
-<div class="legend" style="flex-direction:column;gap:6px">${RAMPA.map((c, i) => `<span><i style="background:${c};border:1px solid #D9DCCD"></i>${i * 20} a ${i * 20 + 20}</span>`).reverse().join('')}</div></div></section>
+<div class="legend" style="flex-direction:column;gap:6px">${RAMPA.map((c, i) => `<span><i style="background:${c};border:1px solid #e5e5e5"></i>${i * 20} a ${i * 20 + 20}</span>`).reverse().join('')}</div></div></section>
 <section class="pnl c1"><div class="pnl-h"><div><h2>Onde a FPA ganha</h2><div class="sub">Taxa de vitória por tema do agro</div></div></div>
 <div style="margin-top:12px">${temas.map(x => `<a class="hbar" style="grid-template-columns:150px 1fr 40px" href="#/votacoes?tema=${encodeURIComponent(x.t)}" data-tip="${esc(x.t)}: ${x.p}% de vitórias em ${x.n} votações"><span style="font-size:13px">${esc(x.t)}</span><span class="trilho"><span style="width:${x.p}%;background:${corA(x.p)}"></span></span><span class="num" style="text-align:right">${x.p}%</span></a>`).join('') || '<div class="empty">Sem dados</div>'}</div></section>
 </div>`;
@@ -190,15 +190,15 @@ function vVotacao(id) {
   const ordemP = new Map(D.partidos.map(p => [p.sigla, p.alinh ?? 50]));
   const votantes = D.deputados.map(d => ({ d, c: D.votoDe(v.id, d.id) })).filter(x => x.c !== '-');
   const lado = c => (c === 'S' ? 'S' : c === 'N' || c === 'O' ? 'N' : null);
-  const cor = c => { const l = lado(c); if (!l) return '#B8C2BC'; if (!v.pos) return l === 'S' ? '#2F6FB0' : '#D9822B'; return l === v.pos ? '#1E7A46' : '#B42318'; };
+  const cor = c => { const l = lado(c); if (!l) return '#d4d4d4'; if (!v.pos) return l === 'S' ? 'var(--acento)' : '#525252'; return l === v.pos ? '#15803d' : '#b91c1c'; };
   const seats = votantes.sort((a, b) => (ordemP.get(a.d.partido) ?? 50) - (ordemP.get(b.d.partido) ?? 50) || (cor(a.c) > cor(b.c) ? 1 : -1))
     .map(x => ({ cor: cor(x.c), titulo: `${x.d.nome} (${x.d.partido}-${x.d.uf}): ${VOTO_TXT[x.c]}` }));
   const porP = {};
   for (const x of votantes) { const o = porP[x.d.partido] || (porP[x.d.partido] = { sigla: x.d.partido, S: 0, N: 0, O: 0, A: 0, com: 0, val: 0 }); if (o[x.c] != null) o[x.c]++; if (v.pos && lado(x.c)) { o.val++; if (lado(x.c) === v.pos) o.com++; } }
   const linhasP = Object.values(porP).map(o => ({ ...o, ori: v.orient[o.sigla] || null, pct: o.val ? Math.round(100 * o.com / o.val) : null }));
   const diverg = v.pos ? votantes.filter(x => x.d.fpa && lado(x.c) && lado(x.c) !== v.pos) : [];
-  const legenda = v.pos ? '<span><i style="background:#1E7A46"></i>Votou com a FPA</span><span><i style="background:#B42318"></i>Votou contra a FPA</span><span><i style="background:#B8C2BC"></i>Abstenção ou Art. 17</span>'
-    : '<span><i style="background:#2F6FB0"></i>Sim</span><span><i style="background:#D9822B"></i>Não ou obstrução</span><span><i style="background:#B8C2BC"></i>Outros</span>';
+  const legenda = v.pos ? '<span><i style="background:#15803d"></i>Votou com a FPA</span><span><i style="background:#b91c1c"></i>Votou contra a FPA</span><span><i style="background:#d4d4d4"></i>Abstenção ou Art. 17</span>'
+    : '<span><i style="background:var(--acento)"></i>Sim</span><span><i style="background:#525252"></i>Não ou obstrução</span><span><i style="background:#d4d4d4"></i>Outros</span>';
   const oriTxt = c => c ? `<span class="chip ${c === 'S' ? (v.pos === 'S' ? 'g' : v.pos ? 'rd' : 'n') : c === 'N' || c === 'O' ? (v.pos === 'N' ? 'g' : v.pos ? 'rd' : 'n') : 'n'}">${VOTO_TXT[c]}</span>` : '–';
   $view.innerHTML = `
 <div><a href="#/votacoes" style="font-size:13px;text-decoration:none">← Votações do agro</a>
@@ -237,8 +237,8 @@ function vPartidos() {
 <div class="head"><div><div class="eyebrow">${D.T.plural} em exercício, por partido atual · ${D.T.nome}</div><h1>Partidos</h1></div><button class="btn" id="exp">Exportar CSV</button></div>
 <div class="cols">
 <section class="card c3"><div class="pnl-h"><div><h2>Governismo × alinhamento ao agro</h2><div class="sub">Cada círculo é um partido, do tamanho da bancada; o eixo se ajusta aos dados. Acima e à direita das linhas tracejadas estão os partidos que seguem o governo e ainda assim votam com o agro. Clique para ver os ${D.T.pluralMin}.</div></div>
-<div class="legend"><span><i style="background:#2F8F5B;border-radius:50%"></i>Alinhado (65 ou mais)</span><span><i style="background:#A3A690;border-radius:50%"></i>Entre 35 e 65</span><span><i style="background:#A8323E;border-radius:50%"></i>Contrário</span></div></div>
-${dispersaoPartidos(P.filter(p => p.gov != null && p.alinh != null).map(p => ({ x: p.gov, y: p.alinh, n: p.n, rotulo: p.sigla, href: '#/deputados?partido=' + encodeURIComponent(p.sigla), cor: p.alinh >= 65 ? '#2F8F5B' : p.alinh <= 35 ? '#A8323E' : '#8C8F7A', titulo: `${p.sigla}: ${p.n} ${D.T.pluralMin}, alinhamento ${p.alinh}, governismo ${p.gov}%, ${p.fpa} na FPA` })), { eixoX: 'Governismo geral (% de votos com a orientação do governo)', eixoY: 'Alinhamento ao agro' })}
+<div class="legend"><span><i style="background:#16a34a;border-radius:50%"></i>Alinhado (65 ou mais)</span><span><i style="background:#a3a3a3;border-radius:50%"></i>Entre 35 e 65</span><span><i style="background:#dc2626;border-radius:50%"></i>Contrário</span></div></div>
+${dispersaoPartidos(P.filter(p => p.gov != null && p.alinh != null).map(p => ({ x: p.gov, y: p.alinh, n: p.n, rotulo: p.sigla, href: '#/deputados?partido=' + encodeURIComponent(p.sigla), cor: p.alinh >= 65 ? '#16a34a' : p.alinh <= 35 ? '#dc2626' : '#a3a3a3', titulo: `${p.sigla}: ${p.n} ${D.T.pluralMin}, alinhamento ${p.alinh}, governismo ${p.gov}%, ${p.fpa} na FPA` })), { eixoX: 'Governismo geral (% de votos com a orientação do governo)', eixoY: 'Alinhamento ao agro' })}
 </section>
 <section class="card c1 prose"><h2>Como ler</h2><ul style="padding-left:18px;font-size:14px">
 <li><b>Alinhamento:</b> média dos ${D.T.pluralMin} do partido; percentual de votos iguais à posição da FPA.</li>
@@ -364,7 +364,7 @@ function autoridadeHTML(d) {
   const dias = D.meta.autoridade?.diasParada || 180, ano0 = D.meta.autoridade?.anoInicial || 2019;
   return `<div class="card-h" style="padding:0"><div><h2>Índice de autoridade</h2><div class="sub">Poder de fazer propostas avançarem e de reunir votos, comparado com os outros ${D.T.pluralMin} da ${D.T.curto}</div></div>${POS.logado() ? '<button class="btn peq" id="btnMet">Completar dados</button>' : ''}</div>
 <div class="aut">
-<div class="aut-nota"><div class="aut-n" style="color:${x.total >= 70 ? 'var(--fav-d,#1E7A46)' : 'var(--tinta,#13201A)'}">${x.total ?? '–'}</div><div class="aut-r">${x.pos ? `${x.pos}º de ${D._autN}` : ''}</div><span class="chip ${faixaAut(x.total)[1]}">${faixaAut(x.total)[0]}</span></div>
+<div class="aut-nota"><div class="aut-n" style="color:${x.total >= 70 ? 'var(--fav-d,#15803d)' : 'var(--tinta,#171717)'}">${x.total ?? '–'}</div><div class="aut-r">${x.pos ? `${x.pos}º de ${D._autN}` : ''}</div><span class="chip ${faixaAut(x.total)[1]}">${faixaAut(x.total)[0]}</span></div>
 <div class="aut-dims">${DIM_AUT.map(([k, t, s]) => `<div><div style="display:flex;justify-content:space-between;gap:8px;font-size:14px"><b>${t}</b><span class="num">${x.sub[k] ?? '–'} <span class="muted" style="font-size:12px">peso ${Math.round(100 * P[k])}%</span></span></div><div class="bar" style="margin-top:4px"><span style="width:${x.sub[k] || 0}%;background:var(--mata)"></span></div><div class="sub" style="font-size:12px;margin-top:2px">${s}</div></div>`).join('')}</div></div>
 <div class="grid-kpi" style="grid-template-columns:repeat(auto-fit,minmax(150px,1fr));margin-top:16px">
 ${kpi('Propostas aprovadas', num(a.propAprov), `de ${num(a.propTotal)} como autor principal desde ${ano0}`)}
@@ -434,7 +434,7 @@ function desenharRedes(d, ig = null) {
   el.innerHTML = `<div class="pnl-h"><div><h2>Redes sociais e publicações</h2><div class="sub">Compara os temas que o ${D.T.singMin} publica com os temas dos discursos no plenário nos últimos 12 meses.</div></div>${redesHTML(d) || '<span class="muted" style="font-size:13px">Nenhum perfil nos dados oficiais</span>'}</div>
 <div class="cols" style="margin-top:14px">
 <div class="c1"><h3>Temas: publicações × plenário</h3><div class="sub" style="margin-top:2px">% das publicações e % dos discursos que citam cada tema. ${posts.length} publicações (${auto.length} lidas automaticamente), ${d.falas?.n || 0} discursos.</div>
-${temas.length ? `<div class="comp" style="margin-top:10px"><span></span><span class="muted" style="font-size:12px">Publicações</span><span class="muted" style="font-size:12px">Discursos</span>${temas.map(x => `<span>${esc(x.t)}</span><span style="display:flex;gap:6px;align-items:center"><span class="trilho" style="flex:1;height:10px"><span style="width:${x.p}%;background:#B7791F"></span></span><span class="num" style="width:34px;text-align:right">${x.p}%</span></span><span style="display:flex;gap:6px;align-items:center"><span class="trilho" style="flex:1;height:10px"><span style="width:${x.f}%;background:var(--mata3)"></span></span><span class="num" style="width:34px;text-align:right">${x.f}%</span></span>`).join('')}</div>` : '<div class="empty">Ainda não há publicações nem discursos com temas acompanhados.</div>'}
+${temas.length ? `<div class="comp" style="margin-top:10px"><span></span><span class="muted" style="font-size:12px">Publicações</span><span class="muted" style="font-size:12px">Discursos</span>${temas.map(x => `<span>${esc(x.t)}</span><span style="display:flex;gap:6px;align-items:center"><span class="trilho" style="flex:1;height:10px"><span style="width:${x.p}%;background:var(--acento-d)"></span></span><span class="num" style="width:34px;text-align:right">${x.p}%</span></span><span style="display:flex;gap:6px;align-items:center"><span class="trilho" style="flex:1;height:10px"><span style="width:${x.f}%;background:var(--mata3)"></span></span><span class="num" style="width:34px;text-align:right">${x.f}%</span></span>`).join('')}</div>` : '<div class="empty">Ainda não há publicações nem discursos com temas acompanhados.</div>'}
 ${posts.length ? `<h3 style="margin-top:16px">Termos mais usados nas publicações</h3><div class="cloud" style="min-height:120px;margin-top:8px">${nuvem(anal.termos.slice(0, 30))}</div>` : ''}</div>
 <div class="c1"><h3>Publicações</h3>
 ${auto.length ? `<div class="grid-kpi" style="grid-template-columns:repeat(auto-fit,minmax(110px,1fr));margin-top:8px">
@@ -487,7 +487,7 @@ function pesosHTML(d) {
 <div class="mv-barra"><span class="${l.nivel[1]}" style="width:${Math.max(2, l.efeito)}%"></span></div>
 <div class="mv-frase">${esc(frase(l))}</div></li>`).join('')}</ol>
 <div class="mv-nota">A barra mostra quanto a orientação muda a chance de votar Sim (de 0 a 100 pontos), considerando todas as lideranças ao mesmo tempo. Passe o mouse para ver os números.</div>
-${temas.length ? `<h3 style="margin-top:14px">Tendência própria por tema</h3><div class="sub">Quanto vota mais Sim (ou mais Não) do que as orientações indicariam.</div><div style="margin-top:6px">${temas.map(([c, p]) => `<div style="display:flex;justify-content:space-between;font-size:13.5px;padding:4px 0"><span>${esc(c)}</span><b style="color:${p > 0 ? '#1E7A46' : '#A8323E'}">${p > 0 ? '+' : '−'}${Math.abs(p)} pontos para o ${p > 0 ? 'Sim' : 'Não'}</b></div>`).join('')}</div>` : ''}`;
+${temas.length ? `<h3 style="margin-top:14px">Tendência própria por tema</h3><div class="sub">Quanto vota mais Sim (ou mais Não) do que as orientações indicariam.</div><div style="margin-top:6px">${temas.map(([c, p]) => `<div style="display:flex;justify-content:space-between;font-size:13.5px;padding:4px 0"><span>${esc(c)}</span><b style="color:${p > 0 ? '#15803d' : '#dc2626'}">${p > 0 ? '+' : '−'}${Math.abs(p)} pontos para o ${p > 0 ? 'Sim' : 'Não'}</b></div>`).join('')}</div>` : ''}`;
 }
 
 // ---------- PERFIL DO DEPUTADO ----------
@@ -507,7 +507,7 @@ ${foto(d, 88)}
 <div style="flex:1 1 280px"><h1>${esc(d.nome)}</h1><div class="sub" style="font-size:14px">${esc(d.partido)} · ${esc(d.uf)}${d.exercicio ? '' : ' · fora de exercício'}</div>
 <div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:10px">${d.fpa ? `<span class="chip g">FPA · ${esc(d.fpa)}</span>` : '<span class="chip n">Não é membro da FPA</span>'}${d.negociavel ? '<span class="chip am">Voto negociável</span>' : ''}${coms.map(c => `<span class="chip n">${esc(c)}</span>`).join('')}</div>${redesHTML(d)}</div>
 <div class="grid-kpi" style="flex:2 1 520px;grid-template-columns:repeat(auto-fit,minmax(110px,1fr))">
-<div class="kpi" data-tip="Em quantas votações do agro com posição definida votou como a FPA. Embaixo, o mesmo cálculo com todas as votações com posição da FPA (agro e demais temas do Plenário desde ${String(D.meta.totais?.nucleoDesde || '').slice(0, 4)})."><div class="l">Alinhamento FPA</div><div class="v" style="color:${d.alinh >= 65 ? '#1E7A46' : d.alinh <= 35 && d.alinh != null ? '#B42318' : '#13201A'}">${d.alinh ?? '–'}</div><div class="s">no geral: ${d.alinhGeral ?? '–'}</div></div>
+<div class="kpi" data-tip="Em quantas votações do agro com posição definida votou como a FPA. Embaixo, o mesmo cálculo com todas as votações com posição da FPA (agro e demais temas do Plenário desde ${String(D.meta.totais?.nucleoDesde || '').slice(0, 4)})."><div class="l">Alinhamento FPA</div><div class="v" style="color:${d.alinh >= 65 ? '#15803d' : d.alinh <= 35 && d.alinh != null ? '#b91c1c' : '#171717'}">${d.alinh ?? '–'}</div><div class="s">no geral: ${d.alinhGeral ?? '–'}</div></div>
 <div class="kpi" data-tip="Em quantas votações votou igual à orientação do Governo, entre as que tiveram orientação do Governo. Todas as votações desde ${D.meta.anos[0]}."><div class="l">Governismo</div><div class="v">${pctTxt(d.gov)}</div><div class="s">no agro: ${pctTxt(d.govAgro)}</div></div>
 <div class="kpi" data-tip="Em quantas votações nominais votou igual à orientação do próprio partido (${esc(d.partido)}). Todas as votações desde ${D.meta.anos[0]}."><div class="l">Fidelidade ao partido</div><div class="v">${pctTxt(d.fid)}</div><div class="s">no agro: ${pctTxt(d.fidAgro)}</div></div>
 <div class="kpi" data-tip="Em quantas votações nominais do Plenário registrou voto, entre as que ocorreram durante o mandato. Todas as votações desde ${D.meta.anos[0]}."><div class="l">Presença no Plenário</div><div class="v">${pctTxt(d.presGeral)}</div><div class="s">no agro: ${pctTxt(d.pres)}</div></div>
@@ -518,7 +518,7 @@ ${foto(d, 88)}
 <section class="card c3" id="nuvemCard"><div class="card-h"><div><h2>Nuvem de palavras</h2><div class="sub" id="nuvemSub">${D.casa === 'senado' ? 'Pronunciamentos (resumos e indexação)' : 'Discursos em plenário'} desde ${D.meta.anos[0]}, da API de Dados Abertos</div></div><button class="btn" id="btnNuvem">Carregar discursos</button></div>
 <div class="cloud" id="nuvem" style="margin-top:12px"><div class="muted">Clique em “Carregar discursos” para montar a nuvem.</div></div><div id="pesoPalavras"></div><div id="temasFala"></div><div id="trechos"></div></section>
 <section class="card c1"><h2>Alinhamento por tema</h2><div class="sub">Percentual de votos com a FPA em cada tema</div><div style="margin-top:12px;display:flex;flex-direction:column;gap:12px">
-${temas.map(x => `<div><div style="display:flex;justify-content:space-between;font-size:13px"><span>${esc(x.t)}</span><span class="num">${x.p ?? '–'} <span class="muted">(${x.n})</span></span></div><div class="bar" style="margin-top:4px"><span style="width:${x.p || 0}%;background:${corProb((x.p || 0) / 100) === '#B8C2BC' ? '#8A968F' : corProb((x.p || 0) / 100)}"></span></div></div>`).join('') || '<div class="empty">Sem votações com posição FPA</div>'}</div></section>
+${temas.map(x => `<div><div style="display:flex;justify-content:space-between;font-size:13px"><span>${esc(x.t)}</span><span class="num">${x.p ?? '–'} <span class="muted">(${x.n})</span></span></div><div class="bar" style="margin-top:4px"><span style="width:${x.p || 0}%;background:${corProb((x.p || 0) / 100) === '#d4d4d4' ? '#737373' : corProb((x.p || 0) / 100)}"></span></div></div>`).join('') || '<div class="empty">Sem votações com posição FPA</div>'}</div></section>
 </div>
 <div class="cols">
 <section class="card flush c3"><div class="card-h"><div><h2>Como vota em relação a cada orientação</h2><div class="sub">% de votos iguais à orientação, em todas as votações nominais e por tema. Passe o mouse para ver quantas votações.</div></div></div><div id="tF"></div></section>
@@ -539,7 +539,7 @@ ${temas.map(x => `<div><div style="display:flex;justify-content:space-between;fo
   document.getElementById('btnNuvem').onclick = () => carregarNuvem(d);
   desenharRedes(d); ligarAutoridade(d);
   const catsD = (D.meta.categorias || []).filter(c => FONTES.some(k => d.fontesCat?.[k]?.[c])).sort((a, b) => (d.fontesCat?.GOV?.[b]?.[1] || 0) - (d.fontesCat?.GOV?.[a]?.[1] || 0)).slice(0, 9);
-  document.getElementById('tF').innerHTML = `<div class="scroll"><table class="t heat"><thead><tr><th scope="col">Orientação</th><th scope="col" class="v">Geral</th>${catsD.map(c => `<th scope="col" class="v">${esc(c)}</th>`).join('')}</tr></thead><tbody>${FONTES.map(k => `<tr><th scope="row" style="text-align:left;font-size:14px;color:#13201A">${FONTE_NOME[k]}</th>${celula(d.fontes?.[k]?.[0] ?? null, d.fontes?.[k]?.[1])}${catsD.map(c => celula(d.fontesCat?.[k]?.[c]?.[0] ?? null, d.fontesCat?.[k]?.[c]?.[1])).join('')}</tr>`).join('')}</tbody></table></div>`;
+  document.getElementById('tF').innerHTML = `<div class="scroll"><table class="t heat"><thead><tr><th scope="col">Orientação</th><th scope="col" class="v">Geral</th>${catsD.map(c => `<th scope="col" class="v">${esc(c)}</th>`).join('')}</tr></thead><tbody>${FONTES.map(k => `<tr><th scope="row" style="text-align:left;font-size:14px;color:#171717">${FONTE_NOME[k]}</th>${celula(d.fontes?.[k]?.[0] ?? null, d.fontes?.[k]?.[1])}${catsD.map(c => celula(d.fontesCat?.[k]?.[c]?.[0] ?? null, d.fontesCat?.[k]?.[c]?.[1])).join('')}</tr>`).join('')}</tbody></table></div>`;
 }
 
 async function carregarNuvem(d) {
@@ -569,7 +569,7 @@ async function carregarNuvem(d) {
       document.getElementById('soTemas').onchange = e => { soTemas = e.target.checked; montar(); };
       el.innerHTML = nuvem(termos, sel);
       const topo = [...termos].sort((a, b) => b[3] - a[3]).slice(0, 12), mx = topo[0]?.[3] || 1;
-      document.getElementById('pesoPalavras').innerHTML = topo.length ? `<h3 style="margin-top:16px">Peso das palavras</h3><div class="sub" style="margin-top:2px">Quantas vezes cada termo aparece nas falas analisadas.</div><div style="margin-top:8px;columns:2;column-gap:24px">${topo.map(([t, , tema, n]) => `<div class="hbar" style="grid-template-columns:130px 1fr 34px;break-inside:avoid" data-tip="${esc(t)}: ${n} menções${tema ? ' · ' + esc(tema) : ''}"><span style="font-size:13px">${esc(t)}</span><span class="trilho"><span style="width:${Math.round(100 * n / mx)}%;background:${tema ? 'var(--mata3)' : '#A3A690'}"></span></span><span class="num" style="text-align:right">${n}</span></div>`).join('')}</div>` : '';
+      document.getElementById('pesoPalavras').innerHTML = topo.length ? `<h3 style="margin-top:16px">Peso das palavras</h3><div class="sub" style="margin-top:2px">Quantas vezes cada termo aparece nas falas analisadas.</div><div style="margin-top:8px;columns:2;column-gap:24px">${topo.map(([t, , tema, n]) => `<div class="hbar" style="grid-template-columns:130px 1fr 34px;break-inside:avoid" data-tip="${esc(t)}: ${n} menções${tema ? ' · ' + esc(tema) : ''}"><span style="font-size:13px">${esc(t)}</span><span class="trilho"><span style="width:${Math.round(100 * n / mx)}%;background:${tema ? 'var(--mata3)' : '#a3a3a3'}"></span></span><span class="num" style="text-align:right">${n}</span></div>`).join('')}</div>` : '';
       el.querySelectorAll('button[data-termo]').forEach(b => b.onclick = () => { sel = b.dataset.termo; montar(); mostrarTrechos(discursos, sel); });
       const max = temas[0]?.[1] || 1;
       document.getElementById('temasFala').innerHTML = temas.length ? `<h3 style="margin-top:16px">Temas mais citados nas falas</h3><div style="margin-top:8px">${temas.slice(0, 8).map(([t, n]) => `<div class="hbar" style="grid-template-columns:190px 1fr 40px" data-tip="${esc(t)}: citado em ${n} falas"><span style="font-size:13px">${esc(t)}</span><span class="trilho"><span style="width:${Math.round(100 * n / max)}%;background:var(--mata3)"></span></span><span class="num" style="text-align:right">${n}</span></div>`).join('')}</div>` : '';
@@ -610,13 +610,13 @@ function vComissoes() {
 <button type="button" class="card" data-s="${esc(k.c.sigla)}" style="text-align:left;font:inherit;cursor:pointer;display:flex;flex-direction:column;gap:10px">
 <div style="display:flex;justify-content:space-between;gap:12px;width:100%"><div><div class="num" style="font-size:20px;font-weight:700">${esc(k.c.sigla)}</div><div class="muted" style="font-size:13px">${esc(k.c.nome)}</div></div><span class="chip ${k.st[1]}" style="align-self:flex-start">${k.st[0]}</span></div>
 <div><span class="num" style="font-size:28px;font-weight:700">${k.fav}</span> <span class="muted">favoráveis de ${k.ms.length} · maioria com ${k.maj}</span></div>
-<div class="stack" aria-hidden="true"><span style="width:${w(k.fav, k.ms.length)};background:#1E7A46"></span><span style="width:${w(k.ind, k.ms.length)};background:#B8C2BC"></span><span style="width:${w(k.con, k.ms.length)};background:#B42318"></span><span class="mark" style="left:${w(k.maj, k.ms.length)}"></span></div>
+<div class="stack" aria-hidden="true"><span style="width:${w(k.fav, k.ms.length)};background:#15803d"></span><span style="width:${w(k.ind, k.ms.length)};background:#d4d4d4"></span><span style="width:${w(k.con, k.ms.length)};background:#b91c1c"></span><span class="mark" style="left:${w(k.maj, k.ms.length)}"></span></div>
 <div class="muted" style="font-size:12px">${k.fav} a favor · ${k.ind} indecisos ou sem dados · ${k.con} contra</div></button>`).join('') || '<div class="card empty">Nenhuma comissão carregada.</div>'}</div>
 <section class="card flush"><div class="card-h"><h2 id="tit"></h2><button class="btn" id="exp">Exportar CSV</button></div><div id="tM"></div></section>`;
   const desenhar = () => {
     const k = cards.find(x => x.c.sigla === sel); if (!k) return;
     document.getElementById('tit').textContent = `${k.c.sigla} · membros`;
-    document.querySelectorAll('button[data-s]').forEach(b => b.style.borderColor = b.dataset.s === sel ? '#1E7A46' : '');
+    document.querySelectorAll('button[data-s]').forEach(b => b.style.borderColor = b.dataset.s === sel ? '#15803d' : '');
     tabela(document.getElementById('tM'), { linhas: k.ms, ordem: 2, clique: m => location.hash = '#/deputado/' + m.id, colunas: [
       { t: D.T.sing, v: m => m.d.nome, h: m => linkDep(m.d) }, { t: 'Cargo', v: m => m.cargo, h: m => esc(m.cargo) }, { t: 'Alinhamento agro', v: m => m.d.alinh, h: m => chipAlinh(m.d.alinh) },
       { t: 'Governismo', v: m => m.d.gov, h: m => pctTxt(m.d.gov), cls: 'r' }, { t: 'Presença', v: m => m.d.pres, h: m => pctTxt(m.d.pres), cls: 'r' }, { t: 'FPA', h: m => (m.d.fpa ? '<span class="chip g">Membro</span>' : '<span class="chip n">Não</span>') }] });
@@ -714,7 +714,7 @@ ${q ? `<div style="margin-top:14px;padding:12px;border-radius:10px;background:va
     document.getElementById('rFaixa').textContent = `faixa provável: ${R.faixaSim[0]} a ${R.faixaSim[1]}`;
     document.getElementById('rNao').textContent = Math.round(R.nao);
     document.getElementById('rPres').textContent = `${Math.round(R.presentes)} presentes de ${N} ${plen ? 'membros' : 'titulares'}`;
-    const rc = document.getElementById('rChance'); rc.textContent = pc + '%'; rc.style.color = '#13201A';
+    const rc = document.getElementById('rChance'); rc.textContent = pc + '%'; rc.style.color = '#171717';
     document.getElementById('rNec').textContent = nec;
     const fpa = st.c.FPA;
     const pF = fpa > 0 ? pc : fpa < 0 ? 100 - pc : null;
@@ -722,12 +722,12 @@ ${q ? `<div style="margin-top:14px;padding:12px;border-radius:10px;background:va
       : `<span class="chip ${pF >= 70 ? 'g' : pF >= 40 ? 'n' : 'rd'}" style="font-size:14px;padding:6px 14px">FPA orienta ${fpa > 0 ? 'Sim' : 'Não'} · chance de vitória da FPA: ${pF}%</span>`;
     const ordemP = new Map(D.partidos.map(p => [p.sigla, p.alinh ?? 50]));
     const pFav = l => (fpa < 0 ? 1 - l.p : l.p);
-    const cor = l => (fpa ? corProb(pFav(l)) : (l.p >= .65 ? '#2F6FB0' : l.p <= .35 ? '#D9822B' : '#B8C2BC'));
+    const cor = l => (fpa ? corProb(pFav(l)) : (l.p >= .65 ? 'var(--acento)' : l.p <= .35 ? '#525252' : '#d4d4d4'));
     const seats = [...linhas].sort((a, b) => (ordemP.get(a.d.partido) ?? 50) - (ordemP.get(b.d.partido) ?? 50) || pFav(a) - pFav(b))
-      .map(l => ({ cor: l.q < 0.5 ? '#FFFFFF' : cor(l), borda: l.q < 0.5 ? '#B8C2BC' : cor(l), titulo: `${l.d.nome} (${l.d.partido}-${l.d.uf}): ${Math.round(l.p * 100)}% Sim` }));
+      .map(l => ({ cor: l.q < 0.5 ? '#FFFFFF' : cor(l), borda: l.q < 0.5 ? '#d4d4d4' : cor(l), titulo: `${l.d.nome} (${l.d.partido}-${l.d.uf}): ${Math.round(l.p * 100)}% Sim` }));
     document.getElementById('rHemi').innerHTML = hemiciclo(seats, `Voto previsto por ${D.T.singMin}`);
-    document.getElementById('rLeg').innerHTML = fpa ? '<span><i style="background:#1E7A46"></i>Provável com a FPA</span><span><i style="background:#B8C2BC"></i>Indeciso</span><span><i style="background:#B42318"></i>Provável contra a FPA</span><span><i style="background:#fff;border:1.5px solid #B8C2BC"></i>Ausência provável</span>'
-      : '<span><i style="background:#2F6FB0"></i>Provável Sim</span><span><i style="background:#B8C2BC"></i>Indeciso</span><span><i style="background:#D9822B"></i>Provável Não</span>';
+    document.getElementById('rLeg').innerHTML = fpa ? '<span><i style="background:#15803d"></i>Provável com a FPA</span><span><i style="background:#d4d4d4"></i>Indeciso</span><span><i style="background:#b91c1c"></i>Provável contra a FPA</span><span><i style="background:#fff;border:1.5px solid #d4d4d4"></i>Ausência provável</span>'
+      : '<span><i style="background:var(--acento)"></i>Provável Sim</span><span><i style="background:#d4d4d4"></i>Indeciso</span><span><i style="background:#525252"></i>Provável Não</span>';
     const ind = linhas.filter(l => l.p >= 0.35 && l.p <= 0.65).sort((a, b) => Math.abs(a.p - 0.5) - Math.abs(b.p - 0.5));
     document.getElementById('indSub').textContent = `${ind.length} ${D.T.pluralMin} entre 35% e 65% de chance de votar Sim · os mais próximos de 50% primeiro`;
     const fatores = l => l.contrib.filter(([, v]) => Math.abs(v) >= 0.15).sort((a, b) => Math.abs(b[1]) - Math.abs(a[1])).slice(0, 3)
@@ -986,8 +986,8 @@ ${POS.ehLocal() ? '<p class="aviso">Modo de demonstração: fora do Netlify, as 
     const cont = { favoravel: 0, contraria: 0, indiferente: 0 }; for (const x of todas) { const o = posProp(x.id); if (o) cont[o.pos]++; }
     const sem = todas.length - cont.favoravel - cont.contraria - cont.indiferente;
     document.getElementById('resumo').innerHTML = `<div class="pnl-h"><div><h2>${todas.length} proposições</h2><div class="sub">Todas as votadas na ${D.T.curto} desde ${D.meta.anos[0]} (${todas.filter(x => x.agro !== false).length} do agro), as do agro em tramitação, as em pauta e as adicionadas pela equipe</div></div>
-<div class="legend">${[['Favorável', cont.favoravel, '#2F8F5B'], ['Contrária', cont.contraria, '#A8323E'], ['Indiferente', cont.indiferente, '#8C8F7A'], ['Sem posição', sem, '#C9CBBB']].map(([t, n, c]) => `<span><i style="background:${c}"></i>${t}: <b>${n}</b></span>`).join('')}</div></div>
-<div class="resumo-pos" style="margin-top:12px">${[[cont.favoravel, '#2F8F5B'], [cont.contraria, '#A8323E'], [cont.indiferente, '#8C8F7A'], [sem, '#E1E3D6']].map(([n, c]) => n ? `<span style="flex:${n};background:${c}"></span>` : '').join('')}</div>`;
+<div class="legend">${[['Favorável', cont.favoravel, '#16a34a'], ['Contrária', cont.contraria, '#dc2626'], ['Indiferente', cont.indiferente, '#a3a3a3'], ['Sem posição', sem, '#e5e5e5']].map(([t, n, c]) => `<span><i style="background:${c}"></i>${t}: <b>${n}</b></span>`).join('')}</div></div>
+<div class="resumo-pos" style="margin-top:12px">${[[cont.favoravel, '#16a34a'], [cont.contraria, '#dc2626'], [cont.indiferente, '#a3a3a3'], [sem, '#e5e5e5']].map(([n, c]) => n ? `<span style="flex:${n};background:${c}"></span>` : '').join('')}</div>`;
     const cq = consulta(st.q);
     const ls = todas.filter(x => {
       const o = posProp(x.id);
@@ -1325,7 +1325,7 @@ function itemPauta(it, i) {
   const segSN = (atual, attrs) => `<div class="pos-seg" ${attrs} ${POS.logado() ? '' : 'aria-disabled="true"'}>${[['S', 'FPA vota Sim', 'fav'], ['N', 'FPA vota Não', 'con']].map(([v, t, c]) => `<button type="button" data-v="${v}" class="${c} ${atual === v ? 'on' : ''}">${t}</button>`).join('')}</div>`;
   return `<article class="item">
 <div class="item-h"><div><div style="display:flex;gap:8px;align-items:baseline;flex-wrap:wrap"><span class="num muted">${i + 1}</span><h3 style="font-size:18px"><a href="${linkProp(it.chave)}">${esc(it.rotulo)}</a></h3>${it.regime ? `<span class="chip n">${esc(it.regime)}</span>` : ''}</div>
-<div class="ementa" style="margin-top:4px">${esc(it.ementa || 'Ementa não informada')}</div>${it.relator ? `<div class="quem" style="font-size:12.5px">Relator: ${esc(it.relator)}</div>` : ''}
+<div class="ementa" style="margin-top:4px">${esc(it.ementa || 'Ementa não informada')}</div>${it.acessorio ? `<div class="sub" style="font-size:13px;margin-top:4px">Em pauta: <b>${esc(it.acessorio.rotulo)}</b>${it.acessorio.ementa ? ' · ' + esc(it.acessorio.ementa) : ''}</div>` : ''}${it.relator ? `<div class="quem" style="font-size:12.5px">Relator: ${esc(it.relator)}</div>` : ''}
 <div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:8px">${botoesOficiais(it.chave, it.rotulo)}<a class="btn peq" href="${linkProp(it.chave)}">Tramitação</a></div></div>
 <div style="display:flex;flex-direction:column;align-items:flex-end;gap:6px">${posSeg('prop', it.chave, o?.pos, { rotulo: it.rotulo, ementa: it.ementa })}${quem(o)}<button class="btn peq" data-prever="${esc(it.chave)}" data-rotulo="${esc(it.rotulo)}">Prever placar</button></div></div>
 <div class="destaques"><div style="font-weight:600;font-size:13.5px">Destaques e emendas</div>
@@ -1413,8 +1413,8 @@ ${[['tema', 'Afinidade com o tema (projetos de autoria)'], ['fala', 'Fala sobre 
       { t: '', h: x => `<span class="num" style="font-size:20px;color:var(--tinta3)">${lista.indexOf(x) + 1}</span>`, w: '3%' },
       { t: D.T.sing, v: x => x.d.nome, h: x => linkDep(x.d), w: '22%' },
       { t: 'Nota', v: x => x.score, h: x => `<span class="num" style="font-size:24px;font-weight:700;color:var(--mata)">${x.score}</span>` },
-      { t: 'Projetos', v: x => x.temaN, h: x => barra(x.temaN, 'var(--mata3)'), w: '9%' }, { t: 'Falas', v: x => x.falaN, h: x => barra(x.falaN, '#5B6F8F'), w: '9%' }, { t: 'Alinhamento', v: x => x.alinh, h: x => barra(x.alinh, '#2F8F5B'), w: '11%' },
-      { t: 'Posição', v: x => x.cargo, h: x => barra(x.cargo, '#B7791F'), w: '10%' }, { t: 'Autoridade', v: x => x.aut, h: x => barra(x.aut, '#7A4E9C'), w: '10%' }, { t: 'Presença', v: x => x.pres, h: x => barra(x.pres, '#8C8F7A'), w: '11%' },
+      { t: 'Projetos', v: x => x.temaN, h: x => barra(x.temaN, 'var(--mata3)'), w: '9%' }, { t: 'Falas', v: x => x.falaN, h: x => barra(x.falaN, '#737373'), w: '9%' }, { t: 'Alinhamento', v: x => x.alinh, h: x => barra(x.alinh, '#16a34a'), w: '11%' },
+      { t: 'Posição', v: x => x.cargo, h: x => barra(x.cargo, 'var(--acento-d)'), w: '10%' }, { t: 'Autoridade', v: x => x.aut, h: x => barra(x.aut, '#171717'), w: '10%' }, { t: 'Presença', v: x => x.pres, h: x => barra(x.pres, '#a3a3a3'), w: '11%' },
       { t: 'Por quê', h: x => x.porque.slice(0, 4).map(p => `<span class="chip n" style="margin:0 4px 4px 0">${esc(p)}</span>`).join('') || '<span class="muted">sem destaque</span>' }] });
   };
   const deb = (() => { let t; return () => { clearTimeout(t); t = setTimeout(calc, 250); }; })();
@@ -1616,7 +1616,7 @@ function aplicarCasa() {
   document.getElementById('navFoot').textContent = `${D.T.nome}, dados abertos. Atualizado em ${new Date(D.meta.geradoEm).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' })}.`;
   document.title = `Radar FPA · ${D.T.curto}`;
   document.body.dataset.casa = D.casa;
-  document.querySelector('meta[name=theme-color]').content = D.casa === 'senado' ? '#0F2E57' : '#0F3B2E';
+  document.querySelector('meta[name=theme-color]').content = '#ffffff';
   atualizarLogin();
 }
 function atualizarLogin() {
@@ -1643,8 +1643,9 @@ async function trocarCasa(nova) {
     D = await carregarCasa(nova); casa = nova; try { localStorage.setItem('radar-casa', nova); } catch {}
     aplicarCasa();
     const base = rota().nome.split('?')[0];
-    if (base === 'votacao' || base === 'deputado') location.hash = base === 'votacao' ? '#/votacoes' : '#/deputados';
-    else if (base === 'pauta') location.hash = '#/pauta'; else render();
+    // páginas de um item específico (votação, parlamentar, proposição) não existem na outra Casa: volta para a lista
+    const destino = { votacao: '#/votacoes', deputado: '#/deputados', proposicao: '#/proposicoes', pauta: '#/pauta', previsao: '#/previsao' }[base];
+    if (destino && location.hash !== destino) location.hash = destino; else render();
   } catch (e) { alert(`Os dados do ${nova === 'senado' ? 'Senado' : 'Câmara'} não estão disponíveis nesta atualização.`); }
 }
 
